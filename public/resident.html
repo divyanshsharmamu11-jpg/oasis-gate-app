@@ -137,11 +137,20 @@
         }
 
         // Unsubscribe stale key if VAPID changed, then create fresh subscription
+        const expectedKey = urlBase64ToUint8Array(cachedPublicKey);
         let sub = await swReg.pushManager.getSubscription();
+        if (sub && sub.options && sub.options.applicationServerKey) {
+          const existing = new Uint8Array(sub.options.applicationServerKey);
+          const same = existing.length === expectedKey.length && existing.every((b, i) => b === expectedKey[i]);
+          if (!same) {
+            await sub.unsubscribe();
+            sub = null;
+          }
+        }
         if (!sub) {
           sub = await swReg.pushManager.subscribe({
             userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(cachedPublicKey)
+            applicationServerKey: expectedKey
           });
         }
 
