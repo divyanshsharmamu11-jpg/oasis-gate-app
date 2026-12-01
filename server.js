@@ -10,6 +10,7 @@ const { createClient } = require('@supabase/supabase-js');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
+const activeRingIntervals = new Map();
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'oasisadmin';
@@ -425,20 +426,34 @@ app.post('/api/visits', upload.single('photo'), async (req, res) => {
     io.emit('visits_changed', visit);
 
     sendBackgroundPush(visit).catch(() => {});
+    const visitKey = String(visit.id);
+    if (activeRingIntervals.has(visitKey)) {
+      clearInterval(activeRingIntervals.get(visitKey));
+      activeRingIntervals.delete(visitKey);
+    }
+
     let ringCount = 0;
     const ringInterval = setInterval(async () => {
       ringCount++;
+      if (ringCount >= 6) {
+        clearInterval(ringInterval);
+        activeRingIntervals.delete(visitKey);
+        return;
+      }
       try {
         const current = await getVisitById(visit.id);
-        if (!current || current.status !== 'pending' || ringCount >= 6) {
+        if (!current || current.status !== 'pending') {
           clearInterval(ringInterval);
+          activeRingIntervals.delete(visitKey);
           return;
         }
         await sendBackgroundPush(current);
       } catch {
         clearInterval(ringInterval);
+        activeRingIntervals.delete(visitKey);
       }
     }, 5000);
+    activeRingIntervals.set(visitKey, ringInterval);
 
     res.json({ ok: true, visit });
   } catch (err) {
@@ -449,6 +464,12 @@ app.post('/api/visits', upload.single('photo'), async (req, res) => {
 
 app.post('/api/visits/:id/decision', async (req, res) => {
   try {
+    const visitKey = String(req.params.id);
+    if (activeRingIntervals.has(visitKey)) {
+      clearInterval(activeRingIntervals.get(visitKey));
+      activeRingIntervals.delete(visitKey);
+    }
+
     const decision = req.body.decision === 'allowed' ? 'allowed' : 'denied';
     const updated = await updateVisitDecision(req.params.id, decision);
     if (!updated) return res.status(404).json({ error: 'Visit not found' });
