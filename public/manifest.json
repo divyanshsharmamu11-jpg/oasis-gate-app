@@ -1,0 +1,8 @@
+{
+  "name": "Oasis Gate",
+  "short_name": "Oasis Gate",
+  "start_url": "/resident",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16"
+}

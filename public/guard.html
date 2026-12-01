@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Oasis Gate — Guard Panel</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #090d16; color: #f8fafc; padding: 14px; font-size: 18px; }
+    .wrap { max-width: 580px; margin: 0 auto; }
+    h1 { margin: 0 0 12px; font-size: 22px; color: #f59e0b; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+    label { display: block; font-weight: 700; margin: 10px 0 8px; }
+    input[type="text"] {
+      width: 100%; padding: 14px; border-radius: 12px; border: 2px solid #334155;
+      background: #090d16; color: #fff; font-size: 19px;
+    }
+    .flat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      max-height: 230px;
+      overflow-y: auto;
+      margin-top: 10px;
+    }
+    .flat-btn {
+      padding: 16px 8px;
+      font-size: 20px;
+      font-weight: 800;
+      border-radius: 12px;
+      border: 2px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      cursor: pointer;
+    }
+    .flat-btn.active {
+      background: #f59e0b;
+      color: #000;
+      border-color: #fff;
+    }
+    .type-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .type-btn {
+      padding: 13px 6px;
+      font-size: 17px;
+      font-weight: 800;
+      border-radius: 12px;
+      border: 2px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      cursor: pointer;
+    }
+    .type-btn.active {
+      background: #38bdf8;
+      color: #000;
+      border-color: #fff;
+    }
+    .btn {
+      width: 100%; margin-top: 14px; padding: 18px; border: none; border-radius: 12px;
+      font-size: 20px; font-weight: 900; cursor: pointer;
+    }
+    .btn-cam { background: #f59e0b; color: #000; }
+    .btn-snap { background: #16a34a; color: #fff; }
+    .btn-cancel { background: #dc2626; color: #fff; margin-top: 10px; }
+    .live-video {
+      width: 100%; max-height: 280px; object-fit: cover; border-radius: 12px;
+      margin-top: 12px; border: 2px solid #f59e0b; background: #000;
+    }
+    .status-banner {
+      margin-top: 12px; padding: 10px; border-radius: 10px; font-weight: 700;
+      text-align: center; background: #1e293b; color: #38bdf8;
+    }
+    .visit-card {
+      border-radius: 14px; padding: 14px; margin-bottom: 10px; border: 2px solid #334155;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .pending { background: #422006; border-color: #eab308; }
+    .allowed { background: #052e16; border-color: #16a34a; }
+    .denied { background: #450a0a; border-color: #dc2626; }
+    .badge { padding: 6px 12px; border-radius: 8px; font-weight: 900; font-size: 15px; }
+    .b-pending { background: #eab308; color: #000; }
+    .b-allowed { background: #16a34a; color: #fff; }
+    .b-denied { background: #dc2626; color: #fff; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Guard Visitor Panel</h1>
+    <div class="card">
+      <label>1. Select Flat (<span id="selectedFlatBadge" style="color:#f59e0b;">A-101</span>)</label>
+      <input type="text" id="flatSearch" placeholder="Search flat (e.g. A-101, B-202)..." />
+      <div id="flatGrid" class="flat-grid"></div>
+
+      <label>2. Visitor Type</label>
+      <div id="typeGrid" class="type-grid"></div>
+
+      <label>3. Visitor Name (Optional)</label>
+      <input type="text" id="nameInput" placeholder="e.g. Blinkit / Rahul" />
+
+      <!-- Hidden camera-only trigger fallback -->
+      <input
+        id="nativeCamInput"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;"
+      />
+
+      <!-- Single Camera Action Button -->
+      <button type="button" class="btn btn-cam" id="openCamBtn">📷 Open Camera & Send</button>
+
+      <!-- Live Viewfinder for Instant Snap & Send -->
+      <div id="liveCamBox" class="hidden">
+        <video id="liveVideo" class="live-video" autoplay playsinline muted></video>
+        <button type="button" class="btn btn-snap" id="snapAndSendBtn">📸 Click Photo & Notify Resident</button>
+        <button type="button" class="btn btn-cancel" id="cancelCamBtn">Cancel</button>
+      </div>
+
+      <div id="sendStatus" class="status-banner hidden"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 12px; font-size:18px;">Live Approval Status</h2>
+      <div id="guardList"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let mediaStream = null;
+
+    // Default society flats grid (auto-merges any flats seen in recent visits)
+    const BASE_FLATS = [
+      'A-101', 'A-102', 'A-103', 'A-104',
+      'B-201', 'B-202', 'B-203', 'B-204',
+      'C-301', 'C-302', 'C-303', 'C-304'
+    ];
+    let allFlats = [...BASE_FLATS];
+    let selectedFlat = 'A-101';
+
+    const VISITOR_TYPES = ['Delivery', 'Guest', 'Cab', 'Service', 'Other'];
+    let selectedType = 'Delivery';
+
+    function renderFlatGrid() {
+      const q = document.getElementById('flatSearch').value.trim().toLowerCase();
+      const grid = document.getElementById('flatGrid');
+      grid.innerHTML = '';
+
+      allFlats
+        .filter((f) => f.toLowerCase().includes(q))
+        .forEach((flat) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'flat-btn' + (selectedFlat === flat ? ' active' : '');
+          btn.textContent = flat;
+          btn.onclick = () => {
+            selectedFlat = flat;
+            document.getElementById('selectedFlatBadge').textContent = flat;
+            renderFlatGrid();
+          };
+          grid.appendChild(btn);
+        });
+    }
+
+    function renderTypeGrid() {
+      const grid = document.getElementById('typeGrid');
+      grid.innerHTML = '';
+      VISITOR_TYPES.forEach((t) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'type-btn' + (selectedType === t ? ' active' : '');
+        btn.textContent = t;
+        btn.onclick = () => {
+          selectedType = t;
+          renderTypeGrid();
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    document.getElementById('flatSearch').oninput = renderFlatGrid;
+
+    function showStatus(msg) {
+      const el = document.getElementById('sendStatus');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function encodeCanvasTo50KB(canvas) {
+      return new Promise((resolve) => {
+        let quality = 0.65;
+        const tryEncode = () => {
+          canvas.toBlob(
+            (blob) => {
+              if (blob && blob.size > 55 * 1024 && quality > 0.2) {
+                quality -= 0.1;
+                tryEncode();
+              } else {
+                resolve(blob);
+              }
+            },
+            'image/jpeg',
+            quality
+          );
+        };
+        tryEncode();
+      });
+    }
+
+    async function compressFileTo50KB(file) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.src = URL.createObjectURL(file);
+        img.onload = async () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 480;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(img.src);
+          resolve(await encodeCanvasTo50KB(canvas));
+        };
+      });
+    }
+
+    function stopCamera() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
+      document.getElementById('liveCamBox').classList.add('hidden');
+      document.getElementById('openCamBtn').classList.remove('hidden');
+    }
+
+    async function sendPhotoDirectlyToResident(photoBlob) {
+      const flat = selectedFlat || 'A-101';
+      const vType = selectedType;
+      const vName = document.getElementById('nameInput').value.trim() || `${vType} Visitor`;
+
+      showStatus(`Sending to ${flat}...`);
+
+      const fd = new FormData();
+      fd.append('flat_number', flat);
+      fd.append('visitor_type', vType);
+      fd.append('visitor_name', vName);
+      if (photoBlob) {
+        fd.append('photo', photoBlob, 'visitor.jpg');
+      }
+
+      const res = await fetch('/api/visits', { method: 'POST', body: fd });
+      if (res.ok) {
+        document.getElementById('nameInput').value = '';
+        document.getElementById('nativeCamInput').value = '';
+        showStatus(`Sent to ${flat}! Ringing resident...`);
+        loadGuardVisits();
+      } else {
+        showStatus('Failed to send. Try again.');
+      }
+    }
+
+    document.getElementById('openCamBtn').onclick = async () => {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+          document.getElementById('liveVideo').srcObject = mediaStream;
+          document.getElementById('liveCamBox').classList.remove('hidden');
+          document.getElementById('openCamBtn').classList.add('hidden');
+          return;
+        } catch (err) {
+          // Fallback to native camera input on plain HTTP LAN
+        }
+      }
+      const input = document.getElementById('nativeCamInput');
+      input.setAttribute('capture', 'environment');
+      input.click();
+    };
+
+    document.getElementById('snapAndSendBtn').onclick = async () => {
+      const video = document.getElementById('liveVideo');
+      if (!video.videoWidth) return;
+
+      const canvas = document.createElement('canvas');
+      const maxW = 480;
+      const scale = Math.min(1, maxW / video.videoWidth);
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const blob = await encodeCanvasTo50KB(canvas);
+      stopCamera();
+      await sendPhotoDirectlyToResident(blob);
+    };
+
+    document.getElementById('cancelCamBtn').onclick = stopCamera;
+
+    document.getElementById('nativeCamInput').onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const blob = await compressFileTo50KB(file);
+      await sendPhotoDirectlyToResident(blob);
+    };
+
+    async function loadGuardVisits() {
+      const res = await fetch('/api/visits');
+      const rows = await res.json();
+
+      // Merge any custom flats from visit history into the grid
+      const merged = new Set([...BASE_FLATS, ...rows.map((r) => r.flat_number)]);
+      allFlats = Array.from(merged).sort();
+      renderFlatGrid();
+
+      document.getElementById('guardList').innerHTML = rows
+        .map(
+          (v) => `
+          <div class="visit-card ${v.status}">
+            <div>
+              <strong style="font-size:20px;">${v.flat_number}</strong> — ${v.visitor_name} (${v.visitor_type})
+            </div>
+            <span class="badge b-${v.status}">${v.status.toUpperCase()}</span>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    renderFlatGrid();
+    renderTypeGrid();
+    socket.on('visits_changed', loadGuardVisits);
+    loadGuardVisits();
+  </script>
+</body>
+</html>

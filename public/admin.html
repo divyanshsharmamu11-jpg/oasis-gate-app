@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oasis Gate — Admin Panel</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #090d16; color: #f8fafc; padding: 18px; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 10px; }
+    h1 { margin: 0; font-size: 24px; color: #f59e0b; }
+    .nav a { color: #38bdf8; text-decoration: none; font-weight: 700; margin-left: 14px; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 16px; margin-bottom: 18px; }
+    h2 { margin-top: 0; font-size: 18px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    input, select { padding: 10px 12px; border-radius: 10px; border: 1px solid #334155; background: #090d16; color: #fff; font-size: 15px; }
+    button { padding: 10px 16px; border: none; border-radius: 10px; font-weight: 800; cursor: pointer; font-size: 14px; }
+    .btn-amber { background: #f59e0b; color: #000; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-blue { background: #3b82f6; color: #fff; }
+    .btn-red { background: #dc2626; color: #fff; }
+    .btn-gray { background: #334155; color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { border-bottom: 1px solid #1f2937; padding: 10px 8px; text-align: left; }
+    th { color: #94a3b8; }
+    .thumb { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; border: 1px solid #334155; }
+    .flat-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { background: #1e293b; padding: 8px 12px; border-radius: 10px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+    .chip button { padding: 2px 7px; font-size: 12px; background: #dc2626; color: #fff; border-radius: 6px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Oasis Gate — Admin</h1>
+      <div class="nav">
+        <a href="/guard">Guard Panel</a>
+        <a href="/resident">Resident App</a>
+      </div>
+    </header>
+
+    <div id="loginBox" class="card" style="max-width: 420px;">
+      <h2>Admin Login</h2>
+      <div class="row">
+        <input type="password" id="passInput" placeholder="Password (default: oasisadmin)" style="flex:1;" />
+        <button class="btn-amber" id="loginBtn">Unlock</button>
+      </div>
+      <div id="loginErr" style="color:#f87171; font-weight:700;"></div>
+    </div>
+
+    <div id="dashboard" class="hidden">
+      <div class="card">
+        <h2>Manage Society Flats</h2>
+        <div class="row">
+          <input type="text" id="newFlatInput" placeholder="e.g. D-401" />
+          <button class="btn-green" id="addFlatBtn">Add Flat</button>
+        </div>
+        <div id="flatsContainer" class="flat-chips"></div>
+      </div>
+
+      <div class="card">
+        <h2>Visitor Logs</h2>
+        <div class="row">
+          <input type="date" id="filterDate" />
+          <select id="filterFlat">
+            <option value="">All Flats</option>
+          </select>
+          <button class="btn-blue" id="applyFilterBtn">Filter</button>
+          <button class="btn-gray" id="resetFilterBtn">Reset</button>
+          <button class="btn-amber" id="exportCsvBtn">Export CSV</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Photo</th>
+              <th>Flat</th>
+              <th>Visitor</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="logsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let adminPass = '';
+    let logsData = [];
+
+    function authHeaders() {
+      return { 'Content-Type': 'application/json', 'x-admin-password': adminPass };
+    }
+
+    document.getElementById('loginBtn').onclick = async () => {
+      const pw = document.getElementById('passInput').value;
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pw })
+      });
+      if (!res.ok) {
+        document.getElementById('loginErr').textContent = 'Incorrect password';
+        return;
+      }
+      adminPass = pw;
+      document.getElementById('loginBox').classList.add('hidden');
+      document.getElementById('dashboard').classList.remove('hidden');
+      await loadFlats();
+      await loadLogs();
+    };
+
+    async function loadFlats() {
+      const res = await fetch('/api/flats');
+      const flats = await res.json();
+
+      const sel = document.getElementById('filterFlat');
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">All Flats</option>';
+      flats.forEach((f) => {
+        const opt = document.createElement('option');
+        opt.value = f.flat_number;
+        opt.textContent = f.flat_number;
+        sel.appendChild(opt);
+      });
+      sel.value = prev;
+
+      const box = document.getElementById('flatsContainer');
+      box.innerHTML = flats
+        .map(
+          (f) => `<span class="chip">${f.flat_number} <button onclick="removeFlat(${f.id})">✕</button></span>`
+        )
+        .join('');
+    }
+
+    document.getElementById('addFlatBtn').onclick = async () => {
+      const val = document.getElementById('newFlatInput').value.trim().toUpperCase();
+      if (!val) return;
+      await fetch('/api/admin/flats', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ flat_number: val })
+      });
+      document.getElementById('newFlatInput').value = '';
+      await loadFlats();
+    };
+
+    async function removeFlat(id) {
+      await fetch(`/api/admin/flats/${id}`, { method: 'DELETE', headers: authHeaders() });
+      await loadFlats();
+    }
+
+    async function loadLogs() {
+      const date = document.getElementById('filterDate').value;
+      const flat = document.getElementById('filterFlat').value;
+      const qs = new URLSearchParams();
+      if (date) qs.set('date', date);
+      if (flat) qs.set('flat', flat);
+
+      const res = await fetch(`/api/visits?${qs.toString()}`);
+      logsData = await res.json();
+
+      document.getElementById('logsBody').innerHTML = logsData
+        .map(
+          (v) => `
+          <tr>
+            <td>${v.photo_url ? `<img src="${v.photo_url}" class="thumb" alt="Visitor" />` : '-'}</td>
+            <td><strong>${v.flat_number}</strong></td>
+            <td>${v.visitor_name}</td>
+            <td>${v.visitor_type}</td>
+            <td><strong>${v.status.toUpperCase()}</strong></td>
+            <td>${new Date(v.created_at).toLocaleString()}</td>
+          </tr>
+        `
+        )
+        .join('');
+    }
+
+    document.getElementById('applyFilterBtn').onclick = loadLogs;
+    document.getElementById('resetFilterBtn').onclick = () => {
+      document.getElementById('filterDate').value = '';
+      document.getElementById('filterFlat').value = '';
+      loadLogs();
+    };
+
+    document.getElementById('exportCsvBtn').onclick = () => {
+      const cols = ['id', 'flat_number', 'visitor_name', 'visitor_type', 'status', 'created_at', 'responded_at'];
+      const csv = [
+        cols.join(','),
+        ...logsData.map((r) => cols.map((c) => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))
+      ].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `oasis-gate-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    };
+  </script>
+</body>
+</html>
