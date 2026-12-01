@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
+const multer = require('multer');
 const { Server } = require('socket.io');
 const webpush = require('web-push');
 const { createClient } = require('@supabase/supabase-js');
@@ -11,15 +12,29 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 
 const PORT = process.env.PORT || 3000;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'oasis123';
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
 const USE_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_KEY);
-const USE_PG = !USE_SUPABASE && Boolean(process.env.DATABASE_URL);
 
-app.use(express.json({ limit: '6mb' }));
+const uploadDir = USE_SUPABASE ? path.join('/tmp', 'uploads') : path.join(__dirname, 'public', 'uploads');
+fs.mkdirSync(uploadDir, { recursive: true });
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, uploadDir),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname || '.jpg') || '.jpg';
+    cb(null, `visit-${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`);
+  }
+});
+const upload = multer({ storage, limits: { fileSize: 8 * 1024 * 1024 } });
+
+app.use(express.json({ limit: '8mb' }));
+app.use(express.urlencoded({ extended: true, limit: '8mb' }));
+app.use('/uploads', express.static(uploadDir));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// VAPID keys (env vars recommended on Render)
+// VAPID keys
 const vapidFile = path.join(__dirname, 'vapid.json');
 let vapidKeys;
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
@@ -40,116 +55,158 @@ webpush.setVapidDetails(
   vapidKeys.privateKey
 );
 
+const DEFAULT_FLATS = ['A-101', 'A-102', 'A-103', 'A-104', 'B-201', 'B-202', 'B-203', 'B-204', 'C-301'];
+
 let supabase = null;
-let pgPool = null;
 let sqliteDb = null;
 
 if (USE_SUPABASE) {
   supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
-} else if (USE_PG) {
-  const { Pool } = require('pg');
-  const cleanUrl = process.env.DATABASE_URL.replace(/[?&](sslmode|sslrootcert|sslcert|sslkey)=[^&]*/g, '');
-  pgPool = new Pool({
-    connectionString: cleanUrl,
-    ssl: { rejectUnauthorized: false }
-  });
 } else {
   const Database = require('better-sqlite3');
   sqliteDb = new Database(path.join(__dirname, 'oasis-gate.db'));
 }
 
+function extractAdminPassword(req) {
+  const headerPass = req.headers['x-admin-password'] || req.headers['x-admin-pass'];
+  if (headerPass) return String(headerPass).trim();
+  const authHeader = String(req.headers.authorization || '');
+  if (authHeader.startsWith('Bearer ')) return authHeader.slice(7).trim();
+  if (req.body && req.body.password) return String(req.body.password).trim();
+  if (req.query && req.query.password) return String(req.query.password).trim();
+  return '';
+}
+
+function requireAdmin(req, res, next) {
+  const provided = extractAdminPassword(req);
+  if (provided && provided === ADMIN_PASSWORD) {
+    return next();
+  }
+  return res.status(401).json({ error: 'Invalid admin password' });
+}
+
 async function initDb() {
   if (USE_SUPABASE) {
-    const { error } = await supabase.from('visits').select('id').limit(1);
-    if (error && error.code === '42P01') {
-      console.warn('Supabase tables not created yet. Run the SQL snippet in Supabase SQL Editor.');
+    const { data: existingFlats, error } = await supabase.from('flats').select('id').limit(1);
+    if (!error && (!existingFlats || existingFlats.length === 0)) {
+      await supabase
+        .from('flats')
+        .upsert(DEFAULT_FLATS.map((flat_number) => ({ flat_number })), { onConflict: 'flat_number' });
     }
     return;
   }
-  if (USE_PG) {
-    await pgPool.query(`
-      CREATE TABLE IF NOT EXISTS visits (
-        id SERIAL PRIMARY KEY,
-        flat_number TEXT NOT NULL,
-        visitor_name TEXT NOT NULL,
-        visitor_type TEXT NOT NULL,
-        photo_url TEXT,
-        status TEXT NOT NULL DEFAULT 'pending',
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        decided_at TIMESTAMPTZ
-      );
-      CREATE TABLE IF NOT EXISTS push_subscriptions (
-        id SERIAL PRIMARY KEY,
-        flat_number TEXT NOT NULL,
-        endpoint TEXT NOT NULL UNIQUE,
-        subscription_json TEXT NOT NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-    `);
+
+  sqliteDb.exec(`
+    CREATE TABLE IF NOT EXISTS flats (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      flat_number TEXT NOT NULL UNIQUE
+    );
+    CREATE TABLE IF NOT EXISTS visits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      flat_number TEXT NOT NULL,
+      visitor_name TEXT NOT NULL,
+      visitor_type TEXT NOT NULL,
+      photo_url TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL,
+      responded_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      flat_number TEXT NOT NULL,
+      endpoint TEXT NOT NULL UNIQUE,
+      subscription_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
+
+  const insertFlat = sqliteDb.prepare('INSERT OR IGNORE INTO flats (flat_number) VALUES (?)');
+  for (const f of DEFAULT_FLATS) insertFlat.run(f);
+}
+
+async function ensureFlatExists(flat_number) {
+  if (!flat_number) return;
+  if (USE_SUPABASE) {
+    await supabase.from('flats').upsert([{ flat_number }], { onConflict: 'flat_number' });
   } else {
-    sqliteDb.exec(`
-      CREATE TABLE IF NOT EXISTS visits (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        flat_number TEXT NOT NULL,
-        visitor_name TEXT NOT NULL,
-        visitor_type TEXT NOT NULL,
-        photo_url TEXT,
-        status TEXT NOT NULL DEFAULT 'pending',
-        created_at TEXT NOT NULL DEFAULT (datetime('now')),
-        decided_at TEXT
-      );
-      CREATE TABLE IF NOT EXISTS push_subscriptions (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        flat_number TEXT NOT NULL,
-        endpoint TEXT NOT NULL UNIQUE,
-        subscription_json TEXT NOT NULL,
-        created_at TEXT NOT NULL DEFAULT (datetime('now'))
-      );
-    `);
+    sqliteDb.prepare('INSERT OR IGNORE INTO flats (flat_number) VALUES (?)').run(flat_number);
   }
 }
 
-async function getAllVisits() {
+async function getFlats() {
   if (USE_SUPABASE) {
-    const { data, error } = await supabase
-      .from('visits')
-      .select('*')
-      .order('id', { ascending: false })
-      .limit(100);
+    const { data, error } = await supabase.from('flats').select('id, flat_number').order('flat_number', { ascending: true });
     if (error) throw new Error(error.message);
     return data || [];
   }
-  if (USE_PG) {
-    const { rows } = await pgPool.query('SELECT * FROM visits ORDER BY id DESC LIMIT 100');
+  return sqliteDb.prepare('SELECT id, flat_number FROM flats ORDER BY flat_number ASC').all();
+}
+
+async function addFlat(flat_number) {
+  if (USE_SUPABASE) {
+    const { error } = await supabase.from('flats').upsert([{ flat_number }], { onConflict: 'flat_number' });
+    if (error) throw new Error(error.message);
+  } else {
+    sqliteDb.prepare('INSERT OR IGNORE INTO flats (flat_number) VALUES (?)').run(flat_number);
+  }
+}
+
+async function deleteFlatById(id) {
+  if (USE_SUPABASE) {
+    const { error } = await supabase.from('flats').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+  } else {
+    sqliteDb.prepare('DELETE FROM flats WHERE id = ?').run(id);
+  }
+}
+
+async function getVisits({ flat, date } = {}) {
+  if (USE_SUPABASE) {
+    let query = supabase.from('visits').select('*').order('id', { ascending: false }).limit(100);
+    if (flat) query = query.eq('flat_number', String(flat).trim().toUpperCase());
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    let rows = data || [];
+    if (date) {
+      const d = String(date).trim();
+      rows = rows.filter((r) => String(r.created_at || '').slice(0, 10) === d);
+    }
     return rows;
   }
-  return sqliteDb.prepare('SELECT * FROM visits ORDER BY id DESC LIMIT 100').all();
+
+  const conditions = [];
+  const params = [];
+  if (flat) {
+    conditions.push('flat_number = ?');
+    params.push(String(flat).trim().toUpperCase());
+  }
+  if (date) {
+    conditions.push('substr(created_at, 1, 10) = ?');
+    params.push(String(date).trim());
+  }
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  return sqliteDb.prepare(`SELECT * FROM visits ${where} ORDER BY id DESC LIMIT 100`).all(...params);
 }
 
 async function createVisit({ flat_number, visitor_name, visitor_type, photo_url }) {
+  const created_at = new Date().toISOString();
+  await ensureFlatExists(flat_number);
+
   if (USE_SUPABASE) {
     const { data, error } = await supabase
       .from('visits')
-      .insert([{ flat_number, visitor_name, visitor_type, photo_url: photo_url || null, status: 'pending' }])
+      .insert([{ flat_number, visitor_name, visitor_type, photo_url, status: 'pending', created_at }])
       .select()
       .single();
     if (error) throw new Error(error.message);
     return data;
   }
-  if (USE_PG) {
-    const { rows } = await pgPool.query(
-      `INSERT INTO visits (flat_number, visitor_name, visitor_type, photo_url, status)
-       VALUES ($1, $2, $3, $4, 'pending') RETURNING *`,
-      [flat_number, visitor_name, visitor_type, photo_url || null]
-    );
-    return rows[0];
-  }
+
   const info = sqliteDb
     .prepare(
-      `INSERT INTO visits (flat_number, visitor_name, visitor_type, photo_url, status)
-       VALUES (?, ?, ?, ?, 'pending')`
+      'INSERT INTO visits (flat_number, visitor_name, visitor_type, photo_url, status, created_at) VALUES (?, ?, ?, ?, ?, ?)'
     )
-    .run(flat_number, visitor_name, visitor_type, photo_url || null);
+    .run(flat_number, visitor_name, visitor_type, photo_url, 'pending', created_at);
   return sqliteDb.prepare('SELECT * FROM visits WHERE id = ?').get(info.lastInsertRowid);
 }
 
@@ -159,103 +216,81 @@ async function getVisitById(id) {
     if (error) throw new Error(error.message);
     return data || null;
   }
-  if (USE_PG) {
-    const { rows } = await pgPool.query('SELECT * FROM visits WHERE id = $1', [id]);
-    return rows[0] || null;
-  }
   return sqliteDb.prepare('SELECT * FROM visits WHERE id = ?').get(id) || null;
 }
 
 async function updateVisitDecision(id, decision) {
+  const responded_at = new Date().toISOString();
   if (USE_SUPABASE) {
     const { data, error } = await supabase
       .from('visits')
-      .update({ status: decision, decided_at: new Date().toISOString() })
+      .update({ status: decision, responded_at })
       .eq('id', id)
       .select()
       .maybeSingle();
     if (error) throw new Error(error.message);
     return data || null;
   }
-  if (USE_PG) {
-    const { rows } = await pgPool.query(
-      `UPDATE visits SET status = $1, decided_at = NOW() WHERE id = $2 RETURNING *`,
-      [decision, id]
-    );
-    return rows[0] || null;
-  }
-  sqliteDb
-    .prepare(`UPDATE visits SET status = ?, decided_at = datetime('now') WHERE id = ?`)
-    .run(decision, id);
+  sqliteDb.prepare('UPDATE visits SET status = ?, responded_at = ? WHERE id = ?').run(decision, responded_at, id);
   return getVisitById(id);
 }
 
 async function savePushSub(flat_number, subscription) {
   const endpoint = subscription.endpoint;
   const subscription_json = JSON.stringify(subscription);
+  const created_at = new Date().toISOString();
+
   if (USE_SUPABASE) {
     const { error } = await supabase
       .from('push_subscriptions')
-      .upsert([{ flat_number, endpoint, subscription_json }], { onConflict: 'endpoint' });
+      .upsert([{ flat_number, endpoint, subscription_json, created_at }], { onConflict: 'endpoint' });
     if (error) throw new Error(error.message);
     return;
   }
-  if (USE_PG) {
-    await pgPool.query(
-      `INSERT INTO push_subscriptions (flat_number, endpoint, subscription_json)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (endpoint) DO UPDATE
-       SET flat_number = EXCLUDED.flat_number, subscription_json = EXCLUDED.subscription_json`,
-      [flat_number, endpoint, subscription_json]
-    );
-  } else {
-    sqliteDb
-      .prepare(
-        `INSERT INTO push_subscriptions (flat_number, endpoint, subscription_json)
-         VALUES (?, ?, ?)
-         ON CONFLICT(endpoint) DO UPDATE
-         SET flat_number = excluded.flat_number, subscription_json = excluded.subscription_json`
-      )
-      .run(flat_number, endpoint, subscription_json);
-  }
+
+  sqliteDb
+    .prepare(
+      `INSERT INTO push_subscriptions (flat_number, endpoint, subscription_json, created_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(endpoint) DO UPDATE
+       SET flat_number = excluded.flat_number, subscription_json = excluded.subscription_json`
+    )
+    .run(flat_number, endpoint, subscription_json, created_at);
 }
 
 async function getPushSubsForFlat(flat_number) {
   if (USE_SUPABASE) {
     const { data, error } = await supabase
       .from('push_subscriptions')
-      .select('id, subscription_json')
+      .select('id, endpoint, subscription_json')
       .eq('flat_number', flat_number);
     if (error) throw new Error(error.message);
     return data || [];
   }
-  if (USE_PG) {
-    const { rows } = await pgPool.query(
-      'SELECT id, subscription_json FROM push_subscriptions WHERE flat_number = $1',
-      [flat_number]
-    );
-    return rows;
-  }
   return sqliteDb
-    .prepare('SELECT id, subscription_json FROM push_subscriptions WHERE flat_number = ?')
+    .prepare('SELECT id, endpoint, subscription_json FROM push_subscriptions WHERE flat_number = ?')
     .all(flat_number);
 }
 
 async function deletePushSubById(id) {
   if (USE_SUPABASE) {
     await supabase.from('push_subscriptions').delete().eq('id', id);
-    return;
-  }
-  if (USE_PG) {
-    await pgPool.query('DELETE FROM push_subscriptions WHERE id = $1', [id]);
   } else {
     sqliteDb.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(id);
   }
 }
 
-async function sendFlatPush(flat_number, payloadObj) {
-  const subs = await getPushSubsForFlat(flat_number);
-  const payload = JSON.stringify(payloadObj);
+async function sendBackgroundPush(visit) {
+  const subs = await getPushSubsForFlat(visit.flat_number);
+  const payload = JSON.stringify({
+    visitId: visit.id,
+    flat_number: visit.flat_number,
+    title: `Gate Visitor • Flat ${visit.flat_number}`,
+    body: `${visit.visitor_name} (${visit.visitor_type}) is waiting at the gate.`,
+    photo_url: visit.photo_url || null
+  });
+
+  console.log(`[WebPush] Sending to ${subs.length} device(s) for flat ${visit.flat_number}`);
   for (const row of subs) {
     try {
       const subObj = JSON.parse(row.subscription_json);
@@ -268,47 +303,19 @@ async function sendFlatPush(flat_number, payloadObj) {
       if (err.statusCode === 404 || err.statusCode === 410) {
         await deletePushSubById(row.id);
       } else {
-        console.error(`[WebPush] Error #${row.id}:`, err.message);
+        console.error('[WebPush] Send failed:', err.message);
       }
     }
   }
 }
 
-const activeRepeatTimers = new Map();
-
-function startRepeatPush(visit) {
-  stopRepeatPush(visit.id);
-  let count = 0;
-  const timer = setInterval(async () => {
-    count += 1;
-    if (count > 12) {
-      stopRepeatPush(visit.id);
-      return;
-    }
-    try {
-      const current = await getVisitById(visit.id);
-      if (!current || current.status !== 'pending') {
-        stopRepeatPush(visit.id);
-        return;
-      }
-      await sendFlatPush(current.flat_number, {
-        visitId: current.id,
-        flat_number: current.flat_number,
-        title: `Visitor Alert • Flat ${current.flat_number}`,
-        body: `${current.visitor_name} (${current.visitor_type}) is waiting at the gate.`
-      });
-    } catch {}
-  }, 5000);
-  activeRepeatTimers.set(visit.id, timer);
-}
-
-function stopRepeatPush(visitId) {
-  const t = activeRepeatTimers.get(visitId);
-  if (t) {
-    clearInterval(t);
-    activeRepeatTimers.delete(visitId);
+app.post('/api/admin/login', (req, res) => {
+  const provided = extractAdminPassword(req);
+  if (provided && provided === ADMIN_PASSWORD) {
+    return res.json({ ok: true });
   }
-}
+  return res.status(401).json({ error: 'Invalid admin password' });
+});
 
 app.get('/api/push/public-key', (req, res) => {
   res.json({ publicKey: vapidKeys.publicKey });
@@ -332,16 +339,26 @@ app.post('/api/push/test', async (req, res) => {
   try {
     const flat_number = String(req.body.flat_number || 'A-101').trim().toUpperCase();
     const subs = await getPushSubsForFlat(flat_number);
-    if (!subs.length) {
-      return res.status(404).json({ error: 'No push subscription saved for ' + flat_number });
+    if (!subs.length) return res.status(404).json({ error: 'No push subscription saved for ' + flat_number });
+    const results = [];
+    for (const row of subs) {
+      try {
+        const r = await webpush.sendNotification(
+          JSON.parse(row.subscription_json),
+          JSON.stringify({
+            visitId: Date.now(),
+            flat_number,
+            title: 'Test Alert • Flat ' + flat_number,
+            body: 'Background push is working!'
+          }),
+          { TTL: 60, urgency: 'high' }
+        );
+        results.push({ id: row.id, statusCode: r.statusCode });
+      } catch (e) {
+        results.push({ id: row.id, error: e.message, statusCode: e.statusCode });
+      }
     }
-    await sendFlatPush(flat_number, {
-      visitId: Date.now(),
-      flat_number,
-      title: `Test Alert • Flat ${flat_number}`,
-      body: 'Background push is working!'
-    });
-    res.json({ ok: true, count: subs.length });
+    res.json({ ok: true, results });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -349,9 +366,29 @@ app.post('/api/push/test', async (req, res) => {
 
 app.get('/api/flats', async (req, res) => {
   try {
-    const visits = await getAllVisits();
-    const flats = [...new Set(visits.map((v) => v.flat_number))];
-    res.json(flats.length ? flats : ['A-101', 'A-102', 'B-201']);
+    res.json(await getFlats());
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/flats', requireAdmin, async (req, res) => {
+  try {
+    const flat_number = String(req.body.flat_number || '').trim().toUpperCase();
+    if (!flat_number) return res.status(400).json({ error: 'Flat number required' });
+    await addFlat(flat_number);
+    io.emit('flats_changed');
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/flats/:id', requireAdmin, async (req, res) => {
+  try {
+    await deleteFlatById(req.params.id);
+    io.emit('flats_changed');
+    res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -359,51 +396,66 @@ app.get('/api/flats', async (req, res) => {
 
 app.get('/api/visits', async (req, res) => {
   try {
-    res.json(await getAllVisits());
+    res.json(await getVisits(req.query));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/visits', async (req, res) => {
+app.post('/api/visits', upload.single('photo'), async (req, res) => {
   try {
-    const flat_number = String(req.body.flat_number || '').trim().toUpperCase();
-    const visitor_name = String(req.body.visitor_name || '').trim();
-    const visitor_type = String(req.body.visitor_type || 'Guest').trim();
-    const photo_url = req.body.photo_url || null;
+    const flat_number = String(req.body.flat_number || 'A-101').trim().toUpperCase();
+    const visitor_name = String(req.body.visitor_name || 'Visitor').trim() || 'Visitor';
+    const visitor_type = String(req.body.visitor_type || 'Guest').trim() || 'Guest';
 
-    if (!flat_number || !visitor_name) {
-      return res.status(400).json({ error: 'flat_number and visitor_name are required' });
+    let photo_url = null;
+    if (req.file) {
+      if (USE_SUPABASE) {
+        const mime = req.file.mimetype || 'image/jpeg';
+        const b64 = fs.readFileSync(req.file.path).toString('base64');
+        photo_url = `data:${mime};base64,${b64}`;
+        fs.unlink(req.file.path, () => {});
+      } else {
+        photo_url = `/uploads/${req.file.filename}`;
+      }
     }
 
     const visit = await createVisit({ flat_number, visitor_name, visitor_type, photo_url });
     io.emit('new_visitor', visit);
-    io.emit('visits_changed');
+    io.emit('visits_changed', visit);
 
-    await sendFlatPush(flat_number, {
-      visitId: visit.id,
-      flat_number: visit.flat_number,
-      title: `Visitor Alert • Flat ${visit.flat_number}`,
-      body: `${visit.visitor_name} (${visit.visitor_type}) is at the gate.`
-    });
-    startRepeatPush(visit);
+    sendBackgroundPush(visit).catch(() => {});
+    let ringCount = 0;
+    const ringInterval = setInterval(async () => {
+      ringCount++;
+      try {
+        const current = await getVisitById(visit.id);
+        if (!current || current.status !== 'pending' || ringCount >= 6) {
+          clearInterval(ringInterval);
+          return;
+        }
+        await sendBackgroundPush(current);
+      } catch {
+        clearInterval(ringInterval);
+      }
+    }, 5000);
 
-    res.status(201).json(visit);
+    res.json({ ok: true, visit });
   } catch (err) {
+    console.error('[POST /api/visits] Error:', err);
     res.status(500).json({ error: err.message });
   }
 });
 
 app.post('/api/visits/:id/decision', async (req, res) => {
   try {
-    const id = Number(req.params.id);
     const decision = req.body.decision === 'allowed' ? 'allowed' : 'denied';
-    const updated = await updateVisitDecision(id, decision);
+    const updated = await updateVisitDecision(req.params.id, decision);
     if (!updated) return res.status(404).json({ error: 'Visit not found' });
-    stopRepeatPush(id);
+
     io.emit('visit_decided', updated);
-    io.emit('visits_changed');
-    res.json(updated);
+    io.emit('visits_changed', updated);
+    res.json({ ok: true, visit: updated });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -413,7 +465,7 @@ app.get('/resident', (req, res) => res.sendFile(path.join(__dirname, 'public', '
 app.get('/guard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'guard.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 
-const dbMode = USE_SUPABASE ? 'Supabase JS' : USE_PG ? 'PostgreSQL' : 'SQLite';
+const dbMode = USE_SUPABASE ? 'Supabase JS' : 'SQLite';
 initDb()
   .then(() => {
     server.listen(PORT, () => {
