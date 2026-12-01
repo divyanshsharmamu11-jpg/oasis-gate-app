@@ -287,7 +287,6 @@ async function sendBackgroundPush(visit) {
     flat_number: visit.flat_number,
     title: `Gate Visitor • Flat ${visit.flat_number}`,
     body: `${visit.visitor_name} (${visit.visitor_type}) is waiting at the gate.`,
-    photo_url: visit.photo_url || null
   });
 
   console.log(`[WebPush] Sending to ${subs.length} device(s) for flat ${visit.flat_number}`);
