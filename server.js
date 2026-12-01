@@ -4,14 +4,17 @@ const path = require('path');
 const fs = require('fs');
 const { Server } = require('socket.io');
 const webpush = require('web-push');
-const { Pool } = require('pg');
+const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 
 const PORT = process.env.PORT || 3000;
-const USE_PG = Boolean(process.env.DATABASE_URL);
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+const USE_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_KEY);
+const USE_PG = !USE_SUPABASE && Boolean(process.env.DATABASE_URL);
 
 app.use(express.json({ limit: '6mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -37,10 +40,14 @@ webpush.setVapidDetails(
   vapidKeys.privateKey
 );
 
+let supabase = null;
 let pgPool = null;
 let sqliteDb = null;
 
-if (USE_PG) {
+if (USE_SUPABASE) {
+  supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+} else if (USE_PG) {
+  const { Pool } = require('pg');
   const cleanUrl = process.env.DATABASE_URL.replace(/[?&](sslmode|sslrootcert|sslcert|sslkey)=[^&]*/g, '');
   pgPool = new Pool({
     connectionString: cleanUrl,
@@ -52,6 +59,13 @@ if (USE_PG) {
 }
 
 async function initDb() {
+  if (USE_SUPABASE) {
+    const { error } = await supabase.from('visits').select('id').limit(1);
+    if (error && error.code === '42P01') {
+      console.warn('Supabase tables not created yet. Run the SQL snippet in Supabase SQL Editor.');
+    }
+    return;
+  }
   if (USE_PG) {
     await pgPool.query(`
       CREATE TABLE IF NOT EXISTS visits (
@@ -96,6 +110,15 @@ async function initDb() {
 }
 
 async function getAllVisits() {
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('visits')
+      .select('*')
+      .order('id', { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    return data || [];
+  }
   if (USE_PG) {
     const { rows } = await pgPool.query('SELECT * FROM visits ORDER BY id DESC LIMIT 100');
     return rows;
@@ -104,6 +127,15 @@ async function getAllVisits() {
 }
 
 async function createVisit({ flat_number, visitor_name, visitor_type, photo_url }) {
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('visits')
+      .insert([{ flat_number, visitor_name, visitor_type, photo_url: photo_url || null, status: 'pending' }])
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data;
+  }
   if (USE_PG) {
     const { rows } = await pgPool.query(
       `INSERT INTO visits (flat_number, visitor_name, visitor_type, photo_url, status)
@@ -122,6 +154,11 @@ async function createVisit({ flat_number, visitor_name, visitor_type, photo_url 
 }
 
 async function getVisitById(id) {
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase.from('visits').select('*').eq('id', id).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data || null;
+  }
   if (USE_PG) {
     const { rows } = await pgPool.query('SELECT * FROM visits WHERE id = $1', [id]);
     return rows[0] || null;
@@ -130,6 +167,16 @@ async function getVisitById(id) {
 }
 
 async function updateVisitDecision(id, decision) {
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('visits')
+      .update({ status: decision, decided_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data || null;
+  }
   if (USE_PG) {
     const { rows } = await pgPool.query(
       `UPDATE visits SET status = $1, decided_at = NOW() WHERE id = $2 RETURNING *`,
@@ -145,14 +192,21 @@ async function updateVisitDecision(id, decision) {
 
 async function savePushSub(flat_number, subscription) {
   const endpoint = subscription.endpoint;
-  const jsonStr = JSON.stringify(subscription);
+  const subscription_json = JSON.stringify(subscription);
+  if (USE_SUPABASE) {
+    const { error } = await supabase
+      .from('push_subscriptions')
+      .upsert([{ flat_number, endpoint, subscription_json }], { onConflict: 'endpoint' });
+    if (error) throw new Error(error.message);
+    return;
+  }
   if (USE_PG) {
     await pgPool.query(
       `INSERT INTO push_subscriptions (flat_number, endpoint, subscription_json)
        VALUES ($1, $2, $3)
        ON CONFLICT (endpoint) DO UPDATE
        SET flat_number = EXCLUDED.flat_number, subscription_json = EXCLUDED.subscription_json`,
-      [flat_number, endpoint, jsonStr]
+      [flat_number, endpoint, subscription_json]
     );
   } else {
     sqliteDb
@@ -162,11 +216,19 @@ async function savePushSub(flat_number, subscription) {
          ON CONFLICT(endpoint) DO UPDATE
          SET flat_number = excluded.flat_number, subscription_json = excluded.subscription_json`
       )
-      .run(flat_number, endpoint, jsonStr);
+      .run(flat_number, endpoint, subscription_json);
   }
 }
 
 async function getPushSubsForFlat(flat_number) {
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('push_subscriptions')
+      .select('id, subscription_json')
+      .eq('flat_number', flat_number);
+    if (error) throw new Error(error.message);
+    return data || [];
+  }
   if (USE_PG) {
     const { rows } = await pgPool.query(
       'SELECT id, subscription_json FROM push_subscriptions WHERE flat_number = $1',
@@ -180,6 +242,10 @@ async function getPushSubsForFlat(flat_number) {
 }
 
 async function deletePushSubById(id) {
+  if (USE_SUPABASE) {
+    await supabase.from('push_subscriptions').delete().eq('id', id);
+    return;
+  }
   if (USE_PG) {
     await pgPool.query('DELETE FROM push_subscriptions WHERE id = $1', [id]);
   } else {
@@ -347,10 +413,11 @@ app.get('/resident', (req, res) => res.sendFile(path.join(__dirname, 'public', '
 app.get('/guard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'guard.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 
+const dbMode = USE_SUPABASE ? 'Supabase JS' : USE_PG ? 'PostgreSQL' : 'SQLite';
 initDb()
   .then(() => {
     server.listen(PORT, () => {
-      console.log(`Oasis Gate running on port ${PORT} (${USE_PG ? 'PostgreSQL' : 'SQLite'})`);
+      console.log(`Oasis Gate running on port ${PORT} (${dbMode})`);
     });
   })
   .catch((err) => {
