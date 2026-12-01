@@ -25,6 +25,7 @@ self.addEventListener('push', (event) => {
       badge: '/icon-192.png',
       tag: 'oasis-gate-' + (data.visitId || Date.now()),
       renotify: true,
+      silent: false,
       requireInteraction: true,
       actions,
       data: {
