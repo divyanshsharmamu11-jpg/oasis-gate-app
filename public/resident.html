@@ -118,7 +118,7 @@
         allotmentCode = cleanCode;
         try { localStorage.setItem('oasis_resident_code', cleanCode); localStorage.setItem('oasis_flat', data.flat_number); } catch {}
         if (!silent && window.OasisUI) window.OasisUI.showToast(`Logged in to Flat ${data.flat_number}`, 'allowed');
-        showResidentDashboard(data.flat_number); return true;
+        showResidentDashboard(data.flat_number); if (typeof Notification !== 'undefined' && Notification.permission === 'granted') { subscribePushFromGesture(); } return true;
       } catch { if (!silent) errEl.textContent = 'Network error. Please try again.'; return false; }
     }
     document.getElementById('residentLoginBtn').onclick = async () => { const ok = await verifyCodeAndLogin(document.getElementById('allotmentCodeInput').value, false); if (ok) { unlockAudio(); await subscribePushFromGesture(); } };
@@ -168,9 +168,20 @@
     function startRinging() { if (ringTimer) return; playChimeBurst(); ringTimer = setInterval(playChimeBurst, 1100); }
     function stopRinging() { if (ringTimer) { clearInterval(ringTimer); ringTimer = null; } }
     document.getElementById('enableRingBtn').onclick = async () => { unlockAudio(); playChimeBurst(); await subscribePushFromGesture(); if (window.OasisUI && flatNumber) window.OasisUI.showToast(`Alerts active for Flat ${flatNumber}`, 'allowed'); };
+    let cachedVisits = [];
     async function decide(id, decision) {
       stopRinging();
-      await fetch(`/api/visits/${id}/decision`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision }) });
+      if (window.stopGateRingtone) window.stopGateRingtone();
+      // Optimistic 0ms UI update before network round-trip
+      document.getElementById('activeAlertContainer').innerHTML = '';
+      cachedVisits = cachedVisits.map((v) => String(v.id) === String(id) ? { ...v, status: decision } : v);
+      renderVisits(cachedVisits);
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, '', '/resident');
+      }
+      fetch(`/api/visits/${id}/decision`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision }) })
+        .then(() => loadVisits())
+        .catch(() => loadVisits());
       if (window.OasisUI) {
         if (decision === 'allowed') window.OasisUI.showToast('Approved • अनुमति दी गई', 'allowed');
         else if (decision === 'leave_at_gate') window.OasisUI.showToast('Leave at Gate • गेट पर छोड़ने को कहा गया');
@@ -209,7 +220,7 @@
         return `<div class="so-list-item">${avatarHtml}<div class="so-list-item__body"><h3 class="so-list-item__title">${safeName}</h3><p class="so-list-item__meta">${safeType}</p></div>${statusChipHtml(v.status)}</div>`;
       }).join('');
     }
-    async function loadVisits() { if (!flatNumber) return; try { const res = await fetch('/api/visits'); renderVisits(await res.json()); } catch {} }
+    async function loadVisits() { if (!flatNumber) return; try { const res = await fetch('/api/visits'); cachedVisits = await res.json(); renderVisits(cachedVisits); } catch {} }
     if (typeof io === 'function') {
       const socket = io();
       socket.on('new_visitor', (v) => { if (!flatNumber) return; if (v && v.flat_number === flatNumber && window.triggerOasisVisitorAlert) window.triggerOasisVisitorAlert(v); if (v.flat_number === flatNumber) unlockAudio(); loadVisits(); });

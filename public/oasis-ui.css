@@ -137,3 +137,13 @@ html[data-lang="hi"] [data-en] { display: none !important; }
 .so-skeleton--title  { height: 20px; width: 62%; margin-bottom: 8px; }
 .so-skeleton--line   { height: 16px; width: 85%; }
 .so-skeleton--btn    { height: 56px; width: 100%; border-radius: var(--so-radius-btn); }
+
+/* Instant zero-lag mobile tap response */
+html, body, button, a, input, select, [role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:active, .so-btn:active, .so-circle-action:active {
+  transform: scale(0.97);
+  transition: transform 60ms ease;
+}
