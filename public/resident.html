@@ -1,41 +1,103 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#090d16" />
+  <meta name="theme-color" content="#1E3A8A" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.json" />
-  <title>Oasis Gate — Resident</title>
+  <title>Shreenath Oasis — Resident Gate</title>
+  <link rel="stylesheet" href="/oasis-ui.css" />
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #090d16; color: #f8fafc; padding: 16px; }
-    .wrap { max-width: 520px; margin: 0 auto; }
-    #errBox { display: none; background: #450a0a; border: 2px solid #f87171; color: #fecaca; padding: 12px; border-radius: 12px; margin-bottom: 14px; font-size: 13px; word-break: break-word; }
-    .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
-    h1 { margin: 0; font-size: 22px; color: #38bdf8; }
-    .flat-box { display: flex; gap: 8px; }
-    input { padding: 10px 12px; border-radius: 10px; border: 1px solid #334155; background: #111827; color: #fff; font-size: 16px; width: 110px; }
-    button { border: none; border-radius: 12px; font-weight: 800; cursor: pointer; }
-    .btn-sm { padding: 10px 14px; background: #1e293b; color: #fff; font-size: 15px; }
-    .btn-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 10px; }
-    .btn-ring { width: 100%; padding: 14px; background: #f59e0b; color: #000; font-size: 16px; }
-    .btn-test { padding: 14px 16px; background: #0284c7; color: #fff; font-size: 15px; }
-    .push-note { font-size: 13px; color: #94a3b8; margin-bottom: 14px; text-align: center; word-break: break-word; }
-    .alert-card { background: #111827; border: 3px solid #f59e0b; border-radius: 18px; padding: 18px; margin-bottom: 16px; animation: pulse 1.1s infinite; }
-    @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); } 50% { box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); } }
-    .visitor-img { width: 100%; max-height: 240px; object-fit: cover; border-radius: 12px; margin: 12px 0; }
-    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
-    .btn-approve { padding: 18px; background: #16a34a; color: #fff; font-size: 20px; }
-    .btn-deny { padding: 18px; background: #dc2626; color: #fff; font-size: 20px; }
-    .history-item { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
-    .tag-allowed { color: #4ade80; font-weight: 800; }
-    .tag-denied { color: #f87171; font-weight: 800; }
-    .tag-pending { color: #facc15; font-weight: 800; }
-    .muted { color: #94a3b8; font-size: 14px; }
-    .nav-links { margin-top: 24px; text-align: center; font-size: 14px; }
-    .nav-links a { color: #64748b; text-decoration: none; margin: 0 10px; }
+    #errBox {
+      display: none;
+      background: var(--so-denied-bg);
+      border: 2px solid var(--so-denied);
+      color: var(--so-denied-text);
+      padding: 14px;
+      border-radius: var(--so-radius-card);
+      font-size: 15px;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .so-flat-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .so-input {
+      width: 100%;
+      min-height: var(--so-tap-min);
+      padding: 12px 16px;
+      border-radius: var(--so-radius-btn);
+      border: 2px solid var(--so-border);
+      background: var(--so-surface);
+      color: var(--so-text);
+      font-family: var(--so-font);
+      font-size: var(--so-text-lg);
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .so-input:focus {
+      outline: none;
+      border-color: var(--so-primary);
+      box-shadow: 0 0 0 3px var(--so-primary-border);
+    }
+
+    .so-alert-pulse {
+      border: 2.5px solid var(--so-waiting);
+      border-left: 6px solid var(--so-waiting);
+      animation: so-ring-pulse 1.2s infinite;
+    }
+
+    @keyframes so-ring-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 12px rgba(245, 158, 11, 0); }
+    }
+
+    .so-visitor-photo {
+      width: 100%;
+      max-height: 240px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid var(--so-border-subtle);
+      margin: 12px 0 4px;
+    }
+
+    .so-push-status {
+      font-size: 15px;
+      color: var(--so-text-secondary);
+      background: var(--so-surface-muted);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-top: 12px;
+      word-break: break-word;
+    }
+
+    .so-section-heading {
+      margin: 4px 0 0;
+      font-size: var(--so-text-lg);
+      font-weight: 700;
+      color: var(--so-text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .so-utility-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .so-utility-links .so-btn {
+      flex: 1 1 160px;
+    }
   </style>
   <script>
     function showPageError(msg) {
@@ -47,38 +109,124 @@
   </script>
 </head>
 <body>
-  <div class="wrap">
-    <div id="errBox"></div>
-    <div class="top">
-      <h1>Oasis Gate App</h1>
-      <div class="flat-box">
-        <input id="flatInput" value="A-101" />
-        <button class="btn-sm" id="saveFlatBtn">Set Flat</button>
+  <header class="so-topbar">
+    <div class="so-topbar__inner">
+      <div class="so-topbar__brand">
+        <h1 class="so-topbar__title">Shreenath Oasis</h1>
+        <span class="so-topbar__subtitle" id="headerFlatLabel">
+          <span data-en>Resident Gate Approval</span>
+          <span data-hi>निवासी गेट स्वीकृति</span>
+        </span>
+      </div>
+
+      <div class="so-lang-toggle" role="group" aria-label="Language">
+        <button type="button" class="so-lang-toggle__btn" data-set-lang="en" aria-pressed="true">EN</button>
+        <button type="button" class="so-lang-toggle__btn" data-set-lang="hi" aria-pressed="false">हिंदी</button>
       </div>
     </div>
+  </header>
 
-    <div class="btn-row">
-      <button class="btn-ring" id="enableRingBtn">🔔 Enable Ringtone & Push</button>
-      <button class="btn-test" id="testPushBtn">Test Push</button>
-        <a href="/gate_ring.wav" download="Oasis_Gate_Ring.wav" style="display:inline-flex;align-items:center;gap:6px;padding:10px 14px;background:#1e293b;color:#f8fafc;border-radius:10px;text-decoration:none;font-weight:600;border:1px solid #334155;">Download Gate Ringtone</a>
-    </div>
-    <div id="pushStatus" class="push-note"></div>
+  <main class="so-shell">
+    <div id="errBox" role="alert"></div>
 
+    <!-- Live Visitor Alert Container -->
     <div id="activeAlertContainer"></div>
 
-    <h2 style="font-size:17px; color:#cbd5e1; margin-top:20px;">Recent Gate Activity</h2>
-    <div id="historyList"></div>
+    <!-- Flat Selector Card -->
+    <section class="so-card" aria-labelledby="flatSectionTitle">
+      <div class="so-card__header">
+        <h2 id="flatSectionTitle" class="so-card__title">
+          <span data-en>Your Flat Number</span>
+          <span data-hi>आपका फ्लैट नंबर</span>
+        </h2>
+        <span class="so-chip so-chip--allowed" id="activeFlatChip">A-101</span>
+      </div>
 
-    <div class="nav-links">
-      <a href="/guard">Guard Panel</a> • <a href="/admin">Admin Panel</a>
+      <div class="so-flat-bar">
+        <input id="flatInput" class="so-input" value="A-101" aria-label="Flat Number" placeholder="A-101" />
+        <button type="button" class="so-btn so-btn--primary" id="saveFlatBtn" style="max-width: 150px;">
+          <span data-en>Save</span>
+          <span data-hi>सहेजें</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Recent Gate Activity -->
+    <section id="historySection" aria-labelledby="historyHeading">
+      <h2 id="historyHeading" class="so-section-heading" style="margin-bottom: 12px;">
+        <span>
+          <span data-en>Recent Gate Activity</span>
+          <span data-hi>हाल की गेट गतिविधि</span>
+        </span>
+      </h2>
+      <div id="historyList" class="so-list">
+        <div class="so-card" aria-busy="true">
+          <div style="display:flex; align-items:center; gap:14px;">
+            <div class="so-skeleton so-skeleton--avatar"></div>
+            <div style="flex:1;">
+              <div class="so-skeleton so-skeleton--title"></div>
+              <div class="so-skeleton so-skeleton--line"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alerts & Ringtone Setup Card -->
+    <section id="alertsSection" class="so-card" aria-labelledby="alertsHeading">
+      <div class="so-card__header">
+        <h2 id="alertsHeading" class="so-card__title">
+          <span data-en>Doorbell & Notifications</span>
+          <span data-hi>घंटी और सूचनाएं</span>
+        </h2>
+      </div>
+
+      <button type="button" class="so-btn so-btn--primary" id="enableRingBtn">
+        🔔 Enable Ringtone & Push
+      </button>
+
+      <div class="so-utility-links">
+        <button type="button" class="so-btn so-btn--outline" id="testPushBtn">
+          <span data-en>Test Alert</span>
+          <span data-hi>अलर्ट जांचें</span>
+        </button>
+        <a href="/gate_ring.wav" download="Oasis_Gate_Ring.wav" class="so-btn so-btn--outline">
+          <span data-en>Download Ringtone</span>
+          <span data-hi>रिंगटोन डाउनलोड</span>
+        </a>
+      </div>
+
+      <div id="pushStatus" class="so-push-status">
+        <span data-en>Tap "Enable Ringtone & Push" so incoming gate visits ring on this phone.</span>
+        <span data-hi>आगंतुक की घंटी बजने के लिए ऊपर दिए बटन को दबाएं।</span>
+      </div>
+    </section>
+  </main>
+
+  <nav class="so-bottomnav" aria-label="Navigation">
+    <div class="so-bottomnav__inner">
+      <a href="#activeAlertContainer" class="so-bottomnav__item is-active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span><span data-en>Resident</span><span data-hi>निवासी</span></span>
+      </a>
+      <a href="/guard" class="so-bottomnav__item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span><span data-en>Guard</span><span data-hi>गार्ड</span></span>
+      </a>
+      <a href="/admin" class="so-bottomnav__item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span><span data-en>Admin</span><span data-hi>एडमिन</span></span>
+      </a>
     </div>
-  </div>
+  </nav>
 
+  <script src="/oasis-ui.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script>
     let flatNumber = 'A-101';
     try { flatNumber = localStorage.getItem('oasis_flat') || 'A-101'; } catch {}
     document.getElementById('flatInput').value = flatNumber;
+    document.getElementById('activeFlatChip').textContent = flatNumber;
     if (window.registerOasisDevice) window.registerOasisDevice(flatNumber);
 
     let audioCtx = null;
@@ -86,6 +234,18 @@
     let soundUnlocked = false;
     let swReg = null;
     let cachedPublicKey = null;
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function getInitials(name) {
+      const parts = String(name || 'V').trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
 
     function urlBase64ToUint8Array(base64String) {
       const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -129,7 +289,7 @@
       try {
         const perm = await Notification.requestPermission();
         if (perm !== 'granted') {
-          statusEl.textContent = 'Permission denied. Enable in iPhone Settings → Notifications → Oasis Gate.';
+          statusEl.textContent = 'Permission denied. Enable in Phone Settings → Notifications → Shreenath Oasis.';
           return;
         }
         if (!swReg) swReg = await navigator.serviceWorker.register('/sw.js');
@@ -218,6 +378,7 @@
       unlockAudio();
       playChimeBurst();
       await subscribePushFromGesture();
+      if (window.OasisUI) window.OasisUI.showToast(`Alerts active for Flat ${flatNumber}`, 'allowed');
     };
 
     document.getElementById('testPushBtn').onclick = async () => {
@@ -236,8 +397,10 @@
 
     document.getElementById('saveFlatBtn').onclick = async () => {
       flatNumber = document.getElementById('flatInput').value.trim().toUpperCase() || 'A-101';
+      document.getElementById('activeFlatChip').textContent = flatNumber;
       try { localStorage.setItem('oasis_flat', flatNumber); } catch {}
       if (window.registerOasisDevice) window.registerOasisDevice(flatNumber);
+      if (window.OasisUI) window.OasisUI.showToast(`Flat set to ${flatNumber} • फ्लैट ${flatNumber}`);
       await subscribePushFromGesture();
       loadVisits();
     };
@@ -249,7 +412,24 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ decision })
       });
+      if (window.OasisUI) {
+        if (decision === 'allowed') {
+          window.OasisUI.showToast('Visitor Allowed • अनुमति दी गई', 'allowed');
+        } else {
+          window.OasisUI.showToast('Visitor Denied • प्रवेश अस्वीकृत', 'denied');
+        }
+      }
       await loadVisits();
+    }
+
+    function statusChipHtml(status) {
+      if (status === 'allowed') {
+        return '<span class="so-chip so-chip--allowed"><span data-en>Allowed</span><span data-hi>अनुमति दी</span></span>';
+      }
+      if (status === 'denied') {
+        return '<span class="so-chip so-chip--denied"><span data-en>Denied</span><span data-hi>अस्वीकृत</span></span>';
+      }
+      return '<span class="so-chip so-chip--waiting"><span data-en>Waiting</span><span data-hi>प्रतीक्षा में</span></span>';
     }
 
     function renderVisits(visits) {
@@ -259,17 +439,42 @@
 
       if (pending) {
         startRinging();
+        const safeName = escapeHtml(pending.visitor_name);
+        const safeType = escapeHtml(pending.visitor_type);
+        const safeFlat = escapeHtml(pending.flat_number);
+        const initials = escapeHtml(getInitials(pending.visitor_name));
+
         alertBox.innerHTML = `
-          <div class="alert-card">
-            <div style="font-size:14px; color:#fbbf24; font-weight:800;">RINGING • FLAT ${pending.flat_number}</div>
-            <div style="font-size:24px; font-weight:900; margin-top:4px;">${pending.visitor_name}</div>
-            <div class="muted">${pending.visitor_type} at the gate</div>
-            ${pending.photo_url ? `<img src="${pending.photo_url}" class="visitor-img" alt="Visitor" />` : ''}
-            <div class="actions">
-              <button class="btn-approve" onclick="decide(${pending.id}, 'allowed')">APPROVE</button>
-              <button class="btn-deny" onclick="decide(${pending.id}, 'denied')">DENY</button>
+          <article class="so-card so-alert-pulse" role="alert">
+            <div class="so-card__header">
+              <div style="display:flex; align-items:center; gap:14px; min-width:0;">
+                <div class="so-avatar" aria-hidden="true">${initials}</div>
+                <div style="min-width:0;">
+                  <div style="font-size:14px; font-weight:700; color:var(--so-waiting-text);">
+                    <span data-en>VISITOR AT GATE • FLAT ${safeFlat}</span>
+                    <span data-hi>गेट पर आगंतुक • फ्लैट ${safeFlat}</span>
+                  </div>
+                  <h2 class="so-card__title" style="font-size:22px; margin-top:2px;">${safeName}</h2>
+                  <p class="so-list-item__meta">${safeType}</p>
+                </div>
+              </div>
+              <span class="so-chip so-chip--waiting">
+                <span data-en>Waiting</span>
+                <span data-hi>प्रतीक्षा में</span>
+              </span>
             </div>
-          </div>
+            ${pending.photo_url ? `<img src="${escapeHtml(pending.photo_url)}" class="so-visitor-photo" alt="Visitor photo" />` : ''}
+            <div class="so-btn-row" style="margin-top:16px;">
+              <button type="button" class="so-btn so-btn--allow" onclick="decide(${pending.id}, 'allowed')">
+                <span data-en>✓ Allow</span>
+                <span data-hi>✓ अनुमति दें</span>
+              </button>
+              <button type="button" class="so-btn so-btn--deny" onclick="decide(${pending.id}, 'denied')">
+                <span data-en>✕ Deny</span>
+                <span data-hi>✕ मना करें</span>
+              </button>
+            </div>
+          </article>
         `;
       } else {
         stopRinging();
@@ -277,14 +482,44 @@
       }
 
       const hist = document.getElementById('historyList');
-      hist.innerHTML = myVisits
-        .map((v) => `
-          <div class="history-item">
-            <div><strong>${v.visitor_name}</strong> <span class="muted">(${v.visitor_type})</span></div>
-            <span class="tag-${v.status}">${v.status.toUpperCase()}</span>
+      if (!myVisits.length) {
+        hist.innerHTML = `
+          <div class="so-empty">
+            <div class="so-empty__icon" aria-hidden="true">🛡️</div>
+            <h3 class="so-empty__title">
+              <span data-en>No Visitors Yet</span>
+              <span data-hi>अभी तक कोई आगंतुक नहीं</span>
+            </h3>
+            <p class="so-empty__desc">
+              <span data-en>Gate entries for Flat ${escapeHtml(flatNumber)} will appear here automatically.</span>
+              <span data-hi>फ्लैट ${escapeHtml(flatNumber)} के लिए गेट प्रविष्टियाँ यहाँ दिखाई देंगी।</span>
+            </p>
           </div>
-        `)
-        .join('') || '<div class="muted">No visitors for this flat yet.</div>';
+        `;
+        return;
+      }
+
+      hist.innerHTML = myVisits
+        .map((v) => {
+          const safeName = escapeHtml(v.visitor_name);
+          const safeType = escapeHtml(v.visitor_type);
+          const initials = escapeHtml(getInitials(v.visitor_name));
+          const avatarHtml = v.photo_url
+            ? `<div class="so-avatar"><img src="${escapeHtml(v.photo_url)}" alt="" /></div>`
+            : `<div class="so-avatar" aria-hidden="true">${initials}</div>`;
+
+          return `
+            <div class="so-list-item">
+              ${avatarHtml}
+              <div class="so-list-item__body">
+                <h3 class="so-list-item__title">${safeName}</h3>
+                <p class="so-list-item__meta">${safeType}</p>
+              </div>
+              ${statusChipHtml(v.status)}
+            </div>
+          `;
+        })
+        .join('');
     }
 
     async function loadVisits() {

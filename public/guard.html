@@ -1,105 +1,176 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Oasis Gate — Guard Panel</title>
+  <meta name="theme-color" content="#1E3A8A" />
+  <title>Shreenath Oasis — Guard Panel</title>
+  <link rel="stylesheet" href="/oasis-ui.css" />
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #090d16; color: #f8fafc; padding: 14px; font-size: 18px; }
-    .wrap { max-width: 580px; margin: 0 auto; }
-    h1 { margin: 0 0 12px; font-size: 22px; color: #f59e0b; }
-    .card { background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 16px; margin-bottom: 16px; }
-    label { display: block; font-weight: 700; margin: 10px 0 8px; }
-    input[type="text"] {
-      width: 100%; padding: 14px; border-radius: 12px; border: 2px solid #334155;
-      background: #090d16; color: #fff; font-size: 19px;
+    .so-field-label {
+      display: block;
+      font-size: var(--so-text-lg);
+      font-weight: 700;
+      color: var(--so-text);
+      margin: 14px 0 8px;
     }
-    .flat-grid {
+
+    .so-field-label:first-child {
+      margin-top: 0;
+    }
+
+    .so-input {
+      width: 100%;
+      min-height: var(--so-tap-min);
+      padding: 12px 16px;
+      border-radius: var(--so-radius-btn);
+      border: 2px solid var(--so-border);
+      background: var(--so-surface);
+      color: var(--so-text);
+      font-family: var(--so-font);
+      font-size: var(--so-text-lg);
+      font-weight: 600;
+    }
+
+    .so-input:focus {
+      outline: none;
+      border-color: var(--so-primary);
+      box-shadow: 0 0 0 3px var(--so-primary-border);
+    }
+
+    .so-flat-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
-      max-height: 230px;
+      max-height: 236px;
       overflow-y: auto;
       margin-top: 10px;
+      padding: 2px;
     }
-    .flat-btn {
-      padding: 16px 8px;
-      font-size: 20px;
-      font-weight: 800;
-      border-radius: 12px;
-      border: 2px solid #334155;
-      background: #1e293b;
-      color: #fff;
+
+    .so-flat-btn {
+      min-height: var(--so-tap-min);
+      padding: 10px 8px;
+      font-family: var(--so-font);
+      font-size: var(--so-text-lg);
+      font-weight: 700;
+      border-radius: var(--so-radius-btn);
+      border: 2px solid var(--so-border);
+      background: var(--so-surface);
+      color: var(--so-text);
       cursor: pointer;
     }
-    .flat-btn.active {
-      background: #f59e0b;
-      color: #000;
-      border-color: #fff;
+
+    .so-flat-btn.active {
+      background: var(--so-primary);
+      color: #FFFFFF;
+      border-color: var(--so-primary);
     }
-    .type-grid {
+
+    .so-type-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
     }
-    .type-btn {
-      padding: 13px 6px;
-      font-size: 17px;
-      font-weight: 800;
-      border-radius: 12px;
-      border: 2px solid #334155;
-      background: #1e293b;
-      color: #fff;
+
+    @media (min-width: 400px) {
+      .so-type-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .so-type-btn {
+      min-height: var(--so-tap-min);
+      padding: 10px 8px;
+      font-family: var(--so-font);
+      font-size: var(--so-text-lg);
+      font-weight: 700;
+      border-radius: var(--so-radius-btn);
+      border: 2px solid var(--so-border);
+      background: var(--so-surface-muted);
+      color: var(--so-text);
       cursor: pointer;
     }
-    .type-btn.active {
-      background: #38bdf8;
-      color: #000;
-      border-color: #fff;
+
+    .so-type-btn.active {
+      background: var(--so-primary-soft);
+      color: var(--so-primary);
+      border-color: var(--so-primary);
     }
-    .btn {
-      width: 100%; margin-top: 14px; padding: 18px; border: none; border-radius: 12px;
-      font-size: 20px; font-weight: 900; cursor: pointer;
+
+    .so-live-video {
+      width: 100%;
+      max-height: 280px;
+      object-fit: cover;
+      border-radius: var(--so-radius-card);
+      margin-top: 14px;
+      border: 2px solid var(--so-primary);
+      background: #0F172A;
     }
-    .btn-cam { background: #f59e0b; color: #000; }
-    .btn-snap { background: #16a34a; color: #fff; }
-    .btn-cancel { background: #dc2626; color: #fff; margin-top: 10px; }
-    .live-video {
-      width: 100%; max-height: 280px; object-fit: cover; border-radius: 12px;
-      margin-top: 12px; border: 2px solid #f59e0b; background: #000;
+
+    .so-status-banner {
+      margin-top: 14px;
+      padding: 12px 16px;
+      border-radius: var(--so-radius-btn);
+      font-size: var(--so-text-base);
+      font-weight: 700;
+      text-align: center;
+      background: var(--so-primary-soft);
+      color: var(--so-primary);
+      border: 1px solid var(--so-primary-border);
     }
-    .status-banner {
-      margin-top: 12px; padding: 10px; border-radius: 10px; font-weight: 700;
-      text-align: center; background: #1e293b; color: #38bdf8;
+
+    .hidden {
+      display: none !important;
     }
-    .visit-card {
-      border-radius: 14px; padding: 14px; margin-bottom: 10px; border: 2px solid #334155;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .pending { background: #422006; border-color: #eab308; }
-    .allowed { background: #052e16; border-color: #16a34a; }
-    .denied { background: #450a0a; border-color: #dc2626; }
-    .badge { padding: 6px 12px; border-radius: 8px; font-weight: 900; font-size: 15px; }
-    .b-pending { background: #eab308; color: #000; }
-    .b-allowed { background: #16a34a; color: #fff; }
-    .b-denied { background: #dc2626; color: #fff; }
-    .hidden { display: none; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <h1>Guard Visitor Panel</h1>
-    <div class="card">
-      <label>1. Select Flat (<span id="selectedFlatBadge" style="color:#f59e0b;">A-101</span>)</label>
-      <input type="text" id="flatSearch" placeholder="Search flat (e.g. A-101, B-202)..." />
-      <div id="flatGrid" class="flat-grid"></div>
+  <header class="so-topbar">
+    <div class="so-topbar__inner">
+      <div class="so-topbar__brand">
+        <h1 class="so-topbar__title">Shreenath Oasis</h1>
+        <span class="so-topbar__subtitle">
+          <span data-en>Guard Visitor Entry</span>
+          <span data-hi>गार्ड आगंतुक प्रवेश</span>
+        </span>
+      </div>
 
-      <label>2. Visitor Type</label>
-      <div id="typeGrid" class="type-grid"></div>
+      <div class="so-lang-toggle" role="group" aria-label="Language">
+        <button type="button" class="so-lang-toggle__btn" data-set-lang="en" aria-pressed="true">EN</button>
+        <button type="button" class="so-lang-toggle__btn" data-set-lang="hi" aria-pressed="false">हिंदी</button>
+      </div>
+    </div>
+  </header>
 
-      <label>3. Visitor Name (Optional)</label>
-      <input type="text" id="nameInput" placeholder="e.g. Blinkit / Rahul" />
+  <main class="so-shell">
+    <section class="so-card" aria-labelledby="entryCardTitle">
+      <div class="so-card__header">
+        <h2 id="entryCardTitle" class="so-card__title">
+          <span data-en>New Gate Entry</span>
+          <span data-hi>नया गेट प्रवेश</span>
+        </h2>
+        <span class="so-chip so-chip--waiting" id="selectedFlatBadge">A-101</span>
+      </div>
+
+      <label class="so-field-label" for="flatSearch">
+        <span data-en>1. Select Flat</span>
+        <span data-hi>1. फ्लैट चुनें</span>
+      </label>
+      <input type="text" id="flatSearch" class="so-input" placeholder="Search flat (e.g. A-101, B-202)..." />
+      <div id="flatGrid" class="so-flat-grid"></div>
+
+      <label class="so-field-label">
+        <span data-en>2. Visitor Type</span>
+        <span data-hi>2. आगंतुक का प्रकार</span>
+      </label>
+      <div id="typeGrid" class="so-type-grid"></div>
+
+      <label class="so-field-label" for="nameInput">
+        <span data-en>3. Visitor Name (Optional)</span>
+        <span data-hi>3. आगंतुक का नाम (वैकल्पिक)</span>
+      </label>
+      <input type="text" id="nameInput" class="so-input" placeholder="e.g. Blinkit / Rahul" />
 
       <!-- Hidden camera-only trigger fallback -->
       <input
@@ -111,24 +182,53 @@
       />
 
       <!-- Single Camera Action Button -->
-      <button type="button" class="btn btn-cam" id="openCamBtn">📷 Open Camera & Send</button>
+      <button type="button" class="so-btn so-btn--primary" id="openCamBtn" style="margin-top: 16px;">
+        📷 <span data-en>Open Camera & Send</span><span data-hi>कैमरा खोलें और भेजें</span>
+      </button>
 
       <!-- Live Viewfinder for Instant Snap & Send -->
       <div id="liveCamBox" class="hidden">
-        <video id="liveVideo" class="live-video" autoplay playsinline muted></video>
-        <button type="button" class="btn btn-snap" id="snapAndSendBtn">📸 Click Photo & Notify Resident</button>
-        <button type="button" class="btn btn-cancel" id="cancelCamBtn">Cancel</button>
+        <video id="liveVideo" class="so-live-video" autoplay playsinline muted></video>
+        <button type="button" class="so-btn so-btn--allow" id="snapAndSendBtn" style="margin-top: 12px;">
+          📸 <span data-en>Click Photo & Notify Resident</span><span data-hi>फ़ोटो लें और निवासी को बताएं</span>
+        </button>
+        <button type="button" class="so-btn so-btn--deny" id="cancelCamBtn" style="margin-top: 10px;">
+          <span data-en>Cancel</span><span data-hi>रद्द करें</span>
+        </button>
       </div>
 
-      <div id="sendStatus" class="status-banner hidden"></div>
-    </div>
+      <div id="sendStatus" class="so-status-banner hidden"></div>
+    </section>
 
-    <div class="card">
-      <h2 style="margin:0 0 12px; font-size:18px;">Live Approval Status</h2>
-      <div id="guardList"></div>
-    </div>
-  </div>
+    <section class="so-card" aria-labelledby="liveStatusHeading">
+      <div class="so-card__header">
+        <h2 id="liveStatusHeading" class="so-card__title">
+          <span data-en>Live Approval Status</span>
+          <span data-hi>लाइव स्वीकृति स्थिति</span>
+        </h2>
+      </div>
+      <div id="guardList" class="so-list"></div>
+    </section>
+  </main>
 
+  <nav class="so-bottomnav" aria-label="Navigation">
+    <div class="so-bottomnav__inner">
+      <a href="/guard" class="so-bottomnav__item is-active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span><span data-en>Guard</span><span data-hi>गार्ड</span></span>
+      </a>
+      <a href="/resident" class="so-bottomnav__item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span><span data-en>Resident</span><span data-hi>निवासी</span></span>
+      </a>
+      <a href="/admin" class="so-bottomnav__item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span><span data-en>Admin</span><span data-hi>एडमिन</span></span>
+      </a>
+    </div>
+  </nav>
+
+  <script src="/oasis-ui.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
@@ -143,8 +243,26 @@
     let allFlats = [...BASE_FLATS];
     let selectedFlat = 'A-101';
 
-    const VISITOR_TYPES = ['Delivery', 'Guest', 'Cab', 'Service', 'Other'];
+    const VISITOR_TYPES = [
+      { key: 'Delivery', en: 'Delivery', hi: 'डिलीवरी' },
+      { key: 'Guest', en: 'Guest', hi: 'मेहमान' },
+      { key: 'Cab', en: 'Cab', hi: 'कैब' },
+      { key: 'Service', en: 'Service', hi: 'सेवा' },
+      { key: 'Other', en: 'Other', hi: 'अन्य' }
+    ];
     let selectedType = 'Delivery';
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function getInitials(name) {
+      const parts = String(name || 'V').trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
 
     function renderFlatGrid() {
       const q = document.getElementById('flatSearch').value.trim().toLowerCase();
@@ -156,7 +274,7 @@
         .forEach((flat) => {
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'flat-btn' + (selectedFlat === flat ? ' active' : '');
+          btn.className = 'so-flat-btn' + (selectedFlat === flat ? ' active' : '');
           btn.textContent = flat;
           btn.onclick = () => {
             selectedFlat = flat;
@@ -173,10 +291,10 @@
       VISITOR_TYPES.forEach((t) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'type-btn' + (selectedType === t ? ' active' : '');
-        btn.textContent = t;
+        btn.className = 'so-type-btn' + (selectedType === t.key ? ' active' : '');
+        btn.innerHTML = `<span data-en>${escapeHtml(t.en)}</span><span data-hi>${escapeHtml(t.hi)}</span>`;
         btn.onclick = () => {
-          selectedType = t;
+          selectedType = t.key;
           renderTypeGrid();
         };
         grid.appendChild(btn);
@@ -259,9 +377,11 @@
         document.getElementById('nameInput').value = '';
         document.getElementById('nativeCamInput').value = '';
         showStatus(`Sent to ${flat}! Ringing resident...`);
+        if (window.OasisUI) window.OasisUI.showToast(`Sent to Flat ${flat} • भेजा गया`, 'allowed');
         loadGuardVisits();
       } else {
         showStatus('Failed to send. Try again.');
+        if (window.OasisUI) window.OasisUI.showToast('Failed to send • भेजने में त्रुटि', 'denied');
       }
     }
 
@@ -310,6 +430,16 @@
       await sendPhotoDirectlyToResident(blob);
     };
 
+    function statusChipHtml(status) {
+      if (status === 'allowed') {
+        return '<span class="so-chip so-chip--allowed"><span data-en>Allowed</span><span data-hi>अनुमति दी</span></span>';
+      }
+      if (status === 'denied') {
+        return '<span class="so-chip so-chip--denied"><span data-en>Denied</span><span data-hi>अस्वीकृत</span></span>';
+      }
+      return '<span class="so-chip so-chip--waiting"><span data-en>Waiting</span><span data-hi>प्रतीक्षा में</span></span>';
+    }
+
     async function loadGuardVisits() {
       const res = await fetch('/api/visits');
       const rows = await res.json();
@@ -319,17 +449,41 @@
       allFlats = Array.from(merged).sort();
       renderFlatGrid();
 
-      document.getElementById('guardList').innerHTML = rows
-        .map(
-          (v) => `
-          <div class="visit-card ${v.status}">
-            <div>
-              <strong style="font-size:20px;">${v.flat_number}</strong> — ${v.visitor_name} (${v.visitor_type})
-            </div>
-            <span class="badge b-${v.status}">${v.status.toUpperCase()}</span>
+      const listEl = document.getElementById('guardList');
+      if (!rows.length) {
+        listEl.innerHTML = `
+          <div class="so-empty">
+            <div class="so-empty__icon" aria-hidden="true">🛡️</div>
+            <h3 class="so-empty__title">
+              <span data-en>No Recent Gate Entries</span>
+              <span data-hi>कोई हालिया गेट प्रविष्टि नहीं</span>
+            </h3>
+            <p class="so-empty__desc">
+              <span data-en>Select a flat above and tap Open Camera & Send.</span>
+              <span data-hi>ऊपर फ्लैट चुनें और कैमरा खोलें दबाएं।</span>
+            </p>
           </div>
-        `
-        )
+        `;
+        return;
+      }
+
+      listEl.innerHTML = rows
+        .map((v) => {
+          const safeFlat = escapeHtml(v.flat_number);
+          const safeName = escapeHtml(v.visitor_name);
+          const safeType = escapeHtml(v.visitor_type);
+          const initials = escapeHtml(getInitials(v.visitor_name));
+          return `
+            <div class="so-list-item">
+              <div class="so-avatar" aria-hidden="true">${initials}</div>
+              <div class="so-list-item__body">
+                <h3 class="so-list-item__title">${safeFlat} — ${safeName}</h3>
+                <p class="so-list-item__meta">${safeType}</p>
+              </div>
+              ${statusChipHtml(v.status)}
+            </div>
+          `;
+        })
         .join('');
     }
 

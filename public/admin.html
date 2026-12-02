@@ -1,99 +1,295 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Oasis Gate — Admin Panel</title>
+  <meta name="theme-color" content="#1E3A8A" />
+  <title>Shreenath Oasis — Admin Panel</title>
+  <link rel="stylesheet" href="/oasis-ui.css" />
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #090d16; color: #f8fafc; padding: 18px; }
-    .wrap { max-width: 960px; margin: 0 auto; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 10px; }
-    h1 { margin: 0; font-size: 24px; color: #f59e0b; }
-    .nav a { color: #38bdf8; text-decoration: none; font-weight: 700; margin-left: 14px; }
-    .card { background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 16px; margin-bottom: 18px; }
-    h2 { margin-top: 0; font-size: 18px; }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-    input, select { padding: 10px 12px; border-radius: 10px; border: 1px solid #334155; background: #090d16; color: #fff; font-size: 15px; }
-    button { padding: 10px 16px; border: none; border-radius: 10px; font-weight: 800; cursor: pointer; font-size: 14px; }
-    .btn-amber { background: #f59e0b; color: #000; }
-    .btn-green { background: #16a34a; color: #fff; }
-    .btn-blue { background: #3b82f6; color: #fff; }
-    .btn-red { background: #dc2626; color: #fff; }
-    .btn-gray { background: #334155; color: #fff; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { border-bottom: 1px solid #1f2937; padding: 10px 8px; text-align: left; }
-    th { color: #94a3b8; }
-    .thumb { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; border: 1px solid #334155; }
-    .flat-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .chip { background: #1e293b; padding: 8px 12px; border-radius: 10px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
-    .chip button { padding: 2px 7px; font-size: 12px; background: #dc2626; color: #fff; border-radius: 6px; }
-    .hidden { display: none; }
+    .so-field-label {
+      display: block;
+      font-size: var(--so-text-base);
+      font-weight: 700;
+      color: var(--so-text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .so-input,
+    .so-select {
+      width: 100%;
+      min-height: var(--so-tap-min);
+      padding: 12px 14px;
+      border-radius: var(--so-radius-btn);
+      border: 2px solid var(--so-border);
+      background: var(--so-surface);
+      color: var(--so-text);
+      font-family: var(--so-font);
+      font-size: var(--so-text-base);
+      font-weight: 600;
+    }
+
+    .so-input:focus,
+    .so-select:focus {
+      outline: none;
+      border-color: var(--so-primary);
+      box-shadow: 0 0 0 3px var(--so-primary-border);
+    }
+
+    .so-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .so-flat-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .so-flat-chip {
+      min-height: 44px;
+      background: var(--so-primary-soft);
+      color: var(--so-primary);
+      border: 1.5px solid var(--so-primary-border);
+      padding: 6px 12px;
+      border-radius: var(--so-radius-pill);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: var(--so-text-base);
+      font-weight: 700;
+    }
+
+    .so-flat-chip__remove {
+      min-width: 32px;
+      min-height: 32px;
+      border: none;
+      border-radius: 50%;
+      background: var(--so-denied);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .so-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin-top: 14px;
+      border: 1px solid var(--so-border-subtle);
+      border-radius: 12px;
+    }
+
+    .so-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--so-text-base);
+      background: var(--so-surface);
+    }
+
+    .so-table th,
+    .so-table td {
+      border-bottom: 1px solid var(--so-border-subtle);
+      padding: 12px 10px;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    .so-table th {
+      background: var(--so-surface-muted);
+      color: var(--so-text-secondary);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .so-thumb {
+      width: 56px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--so-border);
+      display: block;
+    }
+
+    .hidden {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <h1>Oasis Gate — Admin</h1>
-      <div class="nav">
-        <a href="/guard">Guard Panel</a>
-        <a href="/resident">Resident App</a>
+  <header class="so-topbar">
+    <div class="so-topbar__inner">
+      <div class="so-topbar__brand">
+        <h1 class="so-topbar__title">Shreenath Oasis</h1>
+        <span class="so-topbar__subtitle">
+          <span data-en>Society Admin Console</span>
+          <span data-hi>सोसाइटी एडमिन पैनल</span>
+        </span>
       </div>
-    </header>
 
-    <div id="loginBox" class="card" style="max-width: 420px;">
-      <h2>Admin Login</h2>
-      <div class="row">
-        <input type="password" id="passInput" placeholder="Password (default: oasisadmin)" style="flex:1;" />
-        <button class="btn-amber" id="loginBtn">Unlock</button>
+      <div class="so-lang-toggle" role="group" aria-label="Language">
+        <button type="button" class="so-lang-toggle__btn" data-set-lang="en" aria-pressed="true">EN</button>
+        <button type="button" class="so-lang-toggle__btn" data-set-lang="hi" aria-pressed="false">हिंदी</button>
       </div>
-      <div id="loginErr" style="color:#f87171; font-weight:700;"></div>
     </div>
+  </header>
 
+  <main class="so-shell">
+    <!-- Admin Login Card -->
+    <section id="loginBox" class="so-card" aria-labelledby="loginTitle">
+      <div class="so-card__header">
+        <h2 id="loginTitle" class="so-card__title">
+          <span data-en>Admin Login</span>
+          <span data-hi>एडमिन लॉगिन</span>
+        </h2>
+      </div>
+
+      <div class="so-stack">
+        <div>
+          <label for="passInput" class="so-field-label">
+            <span data-en>Admin Password</span>
+            <span data-hi>एडमिन पासवर्ड</span>
+          </label>
+          <input type="password" id="passInput" class="so-input" placeholder="Password (default: oasisadmin)" />
+        </div>
+        <button type="button" class="so-btn so-btn--primary" id="loginBtn">
+          <span data-en>Unlock Console</span>
+          <span data-hi>कंसोल खोलें</span>
+        </button>
+        <div id="loginErr" role="alert" style="color: var(--so-denied-text); font-weight: 700;"></div>
+      </div>
+    </section>
+
+    <!-- Admin Dashboard -->
     <div id="dashboard" class="hidden">
-      <div class="card">
-        <h2>Manage Society Flats</h2>
-        <div class="row">
-          <input type="text" id="newFlatInput" placeholder="e.g. D-401" />
-          <button class="btn-green" id="addFlatBtn">Add Flat</button>
+      <section class="so-card" aria-labelledby="flatsTitle" style="margin-bottom: 16px;">
+        <div class="so-card__header">
+          <h2 id="flatsTitle" class="so-card__title">
+            <span data-en>Manage Society Flats</span>
+            <span data-hi>सोसाइटी फ्लैट प्रबंधित करें</span>
+          </h2>
         </div>
-        <div id="flatsContainer" class="flat-chips"></div>
-      </div>
 
-      <div class="card">
-        <h2>Visitor Logs</h2>
-        <div class="row">
-          <input type="date" id="filterDate" />
-          <select id="filterFlat">
-            <option value="">All Flats</option>
-          </select>
-          <button class="btn-blue" id="applyFilterBtn">Filter</button>
-          <button class="btn-gray" id="resetFilterBtn">Reset</button>
-          <button class="btn-amber" id="exportCsvBtn">Export CSV</button>
+        <div class="so-stack">
+          <input type="text" id="newFlatInput" class="so-input" placeholder="e.g. D-401" aria-label="New Flat Number" />
+          <button type="button" class="so-btn so-btn--allow" id="addFlatBtn">
+            <span data-en>+ Add Flat</span>
+            <span data-hi>+ फ्लैट जोड़ें</span>
+          </button>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Photo</th>
-              <th>Flat</th>
-              <th>Visitor</th>
-              <th>Type</th>
-              <th>Status</th>
-              <th>Time</th>
-            </tr>
-          </thead>
-          <tbody id="logsBody"></tbody>
-        </table>
-      </div>
+
+        <div id="flatsContainer" class="so-flat-chips"></div>
+      </section>
+
+      <section class="so-card" aria-labelledby="logsTitle">
+        <div class="so-card__header">
+          <h2 id="logsTitle" class="so-card__title">
+            <span data-en>Visitor Logs</span>
+            <span data-hi>आगंतुक रिकॉर्ड</span>
+          </h2>
+        </div>
+
+        <div class="so-stack">
+          <div>
+            <label for="filterDate" class="so-field-label">
+              <span data-en>Filter by Date</span>
+              <span data-hi>तारीख के अनुसार फ़िल्टर</span>
+            </label>
+            <input type="date" id="filterDate" class="so-input" />
+          </div>
+
+          <div>
+            <label for="filterFlat" class="so-field-label">
+              <span data-en>Filter by Flat</span>
+              <span data-hi>फ्लैट के अनुसार फ़िल्टर</span>
+            </label>
+            <select id="filterFlat" class="so-select">
+              <option value="">All Flats</option>
+            </select>
+          </div>
+
+          <button type="button" class="so-btn so-btn--primary" id="applyFilterBtn">
+            <span data-en>Apply Filter</span>
+            <span data-hi>फ़िल्टर लागू करें</span>
+          </button>
+
+          <div class="so-btn-row">
+            <button type="button" class="so-btn so-btn--outline" id="resetFilterBtn">
+              <span data-en>Reset</span>
+              <span data-hi>रीसेट</span>
+            </button>
+            <button type="button" class="so-btn so-btn--primary" id="exportCsvBtn">
+              <span data-en>Export CSV</span>
+              <span data-hi>CSV डाउनलोड</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="so-table-wrap">
+          <table class="so-table">
+            <thead>
+              <tr>
+                <th><span data-en>Photo</span><span data-hi>फ़ोटो</span></th>
+                <th><span data-en>Flat</span><span data-hi>फ्लैट</span></th>
+                <th><span data-en>Visitor</span><span data-hi>आगंतुक</span></th>
+                <th><span data-en>Type</span><span data-hi>प्रकार</span></th>
+                <th><span data-en>Status</span><span data-hi>स्थिति</span></th>
+                <th><span data-en>Time</span><span data-hi>समय</span></th>
+              </tr>
+            </thead>
+            <tbody id="logsBody"></tbody>
+          </table>
+        </div>
+      </section>
     </div>
-  </div>
+  </main>
 
+  <nav class="so-bottomnav" aria-label="Navigation">
+    <div class="so-bottomnav__inner">
+      <a href="/admin" class="so-bottomnav__item is-active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span><span data-en>Admin</span><span data-hi>एडमिन</span></span>
+      </a>
+      <a href="/guard" class="so-bottomnav__item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span><span data-en>Guard</span><span data-hi>गार्ड</span></span>
+      </a>
+      <a href="/resident" class="so-bottomnav__item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span><span data-en>Resident</span><span data-hi>निवासी</span></span>
+      </a>
+    </div>
+  </nav>
+
+  <script src="/oasis-ui.js"></script>
   <script>
     let adminPass = '';
     let logsData = [];
 
     function authHeaders() {
       return { 'Content-Type': 'application/json', 'x-admin-password': adminPass };
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function statusChipHtml(status) {
+      if (status === 'allowed') {
+        return '<span class="so-chip so-chip--allowed"><span data-en>Allowed</span><span data-hi>अनुमति दी</span></span>';
+      }
+      if (status === 'denied') {
+        return '<span class="so-chip so-chip--denied"><span data-en>Denied</span><span data-hi>अस्वीकृत</span></span>';
+      }
+      return '<span class="so-chip so-chip--waiting"><span data-en>Waiting</span><span data-hi>प्रतीक्षा में</span></span>';
     }
 
     document.getElementById('loginBtn').onclick = async () => {
@@ -105,11 +301,14 @@
       });
       if (!res.ok) {
         document.getElementById('loginErr').textContent = 'Incorrect password';
+        if (window.OasisUI) window.OasisUI.showToast('Incorrect password • गलत पासवर्ड', 'denied');
         return;
       }
       adminPass = pw;
+      document.getElementById('loginErr').textContent = '';
       document.getElementById('loginBox').classList.add('hidden');
       document.getElementById('dashboard').classList.remove('hidden');
+      if (window.OasisUI) window.OasisUI.showToast('Admin unlocked • लॉगिन सफल', 'allowed');
       await loadFlats();
       await loadLogs();
     };
@@ -132,7 +331,7 @@
       const box = document.getElementById('flatsContainer');
       box.innerHTML = flats
         .map(
-          (f) => `<span class="chip">${f.flat_number} <button onclick="removeFlat(${f.id})">✕</button></span>`
+          (f) => `<span class="so-flat-chip">${escapeHtml(f.flat_number)} <button type="button" class="so-flat-chip__remove" onclick="removeFlat(${Number(f.id)})" aria-label="Remove ${escapeHtml(f.flat_number)}">✕</button></span>`
         )
         .join('');
     }
@@ -146,11 +345,13 @@
         body: JSON.stringify({ flat_number: val })
       });
       document.getElementById('newFlatInput').value = '';
+      if (window.OasisUI) window.OasisUI.showToast(`Flat ${val} added • फ्लैट जोड़ा गया`, 'allowed');
       await loadFlats();
     };
 
     async function removeFlat(id) {
       await fetch(`/api/admin/flats/${id}`, { method: 'DELETE', headers: authHeaders() });
+      if (window.OasisUI) window.OasisUI.showToast('Flat removed • फ्लैट हटाया गया');
       await loadFlats();
     }
 
@@ -168,12 +369,12 @@
         .map(
           (v) => `
           <tr>
-            <td>${v.photo_url ? `<img src="${v.photo_url}" class="thumb" alt="Visitor" />` : '-'}</td>
-            <td><strong>${v.flat_number}</strong></td>
-            <td>${v.visitor_name}</td>
-            <td>${v.visitor_type}</td>
-            <td><strong>${v.status.toUpperCase()}</strong></td>
-            <td>${new Date(v.created_at).toLocaleString()}</td>
+            <td>${v.photo_url ? `<img src="${escapeHtml(v.photo_url)}" class="so-thumb" alt="Visitor" />` : '-'}</td>
+            <td><strong>${escapeHtml(v.flat_number)}</strong></td>
+            <td>${escapeHtml(v.visitor_name)}</td>
+            <td>${escapeHtml(v.visitor_type)}</td>
+            <td>${statusChipHtml(v.status)}</td>
+            <td>${escapeHtml(new Date(v.created_at).toLocaleString())}</td>
           </tr>
         `
         )
@@ -196,8 +397,9 @@
       const blob = new Blob([csv], { type: 'text/csv' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `oasis-gate-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `shreenath-oasis-logs-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
+      if (window.OasisUI) window.OasisUI.showToast('CSV exported • CSV डाउनलोड हुई', 'allowed');
     };
   </script>
 </body>
