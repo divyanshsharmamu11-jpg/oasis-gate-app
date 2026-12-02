@@ -60,6 +60,7 @@
     <div class="btn-row">
       <button class="btn-ring" id="enableRingBtn">🔔 Enable Ringtone & Push</button>
       <button class="btn-test" id="testPushBtn">Test Push</button>
+        <a href="/gate_ring.wav" download="Oasis_Gate_Ring.wav" style="display:inline-flex;align-items:center;gap:6px;padding:10px 14px;background:#1e293b;color:#f8fafc;border-radius:10px;text-decoration:none;font-weight:600;border:1px solid #334155;">Download Gate Ringtone</a>
     </div>
     <div id="pushStatus" class="push-note"></div>
 
@@ -307,5 +308,21 @@
     loadVisits();
   </script>
   <script src="/native-alerts.js"></script>
+  <audio id="gateRingAudio" src="/gate_ring.wav" preload="auto" loop></audio>
+
+<script>
+window.startGateRingtone = function () {
+  const el = document.getElementById("gateRingAudio");
+  if (!el) return;
+  el.currentTime = 0;
+  el.play().catch(() => {});
+};
+window.stopGateRingtone = function () {
+  const el = document.getElementById("gateRingAudio");
+  if (!el) return;
+  el.pause();
+  el.currentTime = 0;
+};
+</script>
 </body>
 </html>
