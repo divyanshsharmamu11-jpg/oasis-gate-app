@@ -177,6 +177,14 @@ function generateFlatCode(flatNumber) {
   return clean.replace(/[^A-Z0-9]/g, "") + "-" + sig;
 }
 
+function requireAdmin(req, res, next) {
+  const expected = process.env.ADMIN_PIN || process.env.ADMIN_PASSWORD || "";
+  if (!expected) return next();
+  const provided = req.headers["x-admin-pin"] || req.headers["x-admin-password"] || (req.body && (req.body.pin || req.body.password)) || "";
+  if (String(provided) === String(expected)) return next();
+  return res.status(401).json({ error: "Unauthorized" });
+}
+
 app.get("/api/admin/flats", requireAdmin, async (req, res) => {
   try {
     const flats = await getFlats();
