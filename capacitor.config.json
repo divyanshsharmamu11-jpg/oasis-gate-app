@@ -1,0 +1,18 @@
+{
+  "appId": "org.oasisgate.app",
+  "appName": "Oasis Gate",
+  "webDir": "public",
+  "server": {
+    "url": "https://oasis-gate-app-1.onrender.com/resident",
+    "cleartext": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#f59e0b",
+      "sound": "gate_ring.wav"
+    },
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}

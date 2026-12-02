@@ -3,3 +3,5 @@ node_modules/
 *.db-journal
 server.log
 android/
+firebase-service-account.json
+server.js.bak

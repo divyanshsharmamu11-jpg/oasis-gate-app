@@ -6,9 +6,15 @@
     "start": "node server.js"
   },
   "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/push-notifications": "^9.0.2",
     "@supabase/supabase-js": "^2.109.0",
     "better-sqlite3": "^11.7.0",
     "express": "^4.21.2",
+    "firebase-admin": "^13.10.0",
     "multer": "^1.4.5-lts.1",
     "pg": "^8.23.1",
     "socket.io": "^4.8.1",
