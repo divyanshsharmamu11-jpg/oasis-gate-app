@@ -878,20 +878,14 @@
         errEl.textContent = 'Enter your 4-digit PIN';
         return;
       }
-      try {
-        const res = await fetch('/api/admin/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: pinBuffer })
-        });
-        if (!res.ok) {
-          errEl.textContent = 'Incorrect PIN';
-          pinBuffer = '';
-          renderPinDots();
-          if (window.OasisUI) window.OasisUI.showToast('Incorrect PIN • गलत पिन', 'denied');
-          return;
-        }
-      } catch {}
+      const expectedPin = localStorage.getItem('oasis_guard_pin') || '1234';
+      if (pinBuffer !== expectedPin) {
+        errEl.textContent = 'Incorrect PIN';
+        pinBuffer = '';
+        renderPinDots();
+        if (window.OasisUI) window.OasisUI.showToast('Incorrect PIN • गलत पिन', 'denied');
+        return;
+      }
 
       try { sessionStorage.setItem('oasis_guard_pin_ok', '1'); } catch {}
       isUnlocked = true;
