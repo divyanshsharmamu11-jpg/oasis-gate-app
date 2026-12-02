@@ -1387,8 +1387,47 @@
       statusEl.textContent = '✓ Alerts active for Flat ' + currentFlat;
     }
 
+    async function registerNativeAndroidFcm() {
+      const statusEl = document.getElementById('pushStatus');
+      const PushPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications;
+      if (!PushPlugin) {
+        statusEl.textContent = 'Native Push plugin not found in WebView.';
+        return;
+      }
+      statusEl.textContent = 'Requesting notification permission...';
+      const perm = await PushPlugin.requestPermissions();
+      if (perm.receive !== 'granted') {
+        statusEl.textContent = 'Please allow Notifications in Android App Settings.';
+        return;
+      }
+      await PushPlugin.removeAllListeners();
+      PushPlugin.addListener('registration', async (token) => {
+        try {
+          const r = await fetch('/api/push/fcm-register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ flat_number: currentFlat, fcm_token: token.value, token: token.value })
+          });
+          statusEl.textContent = r.ok
+            ? '✓ Native Ring Alerts active for Flat ' + currentFlat
+            : 'Failed to save FCM token on server (' + r.status + ')';
+        } catch (e) {
+          statusEl.textContent = 'Network error saving FCM token.';
+        }
+      });
+      PushPlugin.addListener('registrationError', (err) => {
+        statusEl.textContent = 'FCM registration error: ' + JSON.stringify(err);
+      });
+      await PushPlugin.register();
+    }
+
     document.getElementById('enableAlertsBtn').onclick = () => {
-      if (window.OasisNativeAlerts && window.OasisNativeAlerts.isNativeAndroid()) {
+      const isNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+      if (isNative) {
+        registerNativeAndroidFcm().catch((e) => {
+          document.getElementById('pushStatus').textContent = 'Error: ' + e.message;
+        });
+      } else if (window.OasisNativeAlerts && window.OasisNativeAlerts.isNativeAndroid()) {
         window.OasisNativeAlerts.enableForFlat(currentFlat);
       } else {
         subscribeWebPush().catch(() => {});
