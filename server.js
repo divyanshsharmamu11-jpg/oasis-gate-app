@@ -384,32 +384,32 @@ app.get('/api/push/public-key', (req, res) => {
 
 
 app.post("/api/register-device", async (req, res) => {
-  try {
-    const flatNumber = String((req.body && req.body.flat_number) || "").trim().toUpperCase();
-    const fcmToken = String((req.body && req.body.fcm_token) || "").trim();
-    if (!flatNumber || !fcmToken) {
-      return res.status(400).json({ ok: false, error: "flat_number and fcm_token are required" });
-    }
+try {
+const flatNumber = String((req.body && req.body.flat_number) || "").trim().toUpperCase();
+const fcmToken = String((req.body && req.body.fcm_token) || "").trim();
+if (!flatNumber || !fcmToken) {
+  return res.status(400).json({ ok: false, error: "flat_number and fcm_token are required" });
+}
     await ensureFlatExists(flatNumber);
     const endpoint = `fcm:${fcmToken}`;
     if (USE_SUPABASE) {
-      const { error } = await supabase
-        .from("push_subscriptions")
-        .upsert(
-          { flat_number: flatNumber, endpoint, subscription_json: JSON.stringify({ type: "fcm", token: fcmToken }) },
-          { onConflict: "endpoint" }
-        );
-      if (error) throw new Error(error.message);
-    } else {
-      sqliteDb
-        .prepare("INSERT INTO push_subscriptions (flat_number, endpoint, subscription_json) VALUES (?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET flat_number = excluded.flat_number, subscription_json = excluded.subscription_json")
-        .run(flatNumber, endpoint, JSON.stringify({ type: "fcm", token: fcmToken }));
-    }
-    return res.json({ ok: true, flat_number: flatNumber });
-  } catch (err) {
-    console.error("[FCM] /api/register-device error:", err.message);
-    return res.status(500).json({ ok: false, error: err.message });
-  }
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .upsert(
+      { flat_number: flatNumber, endpoint, subscription_json: JSON.stringify({ type: "fcm", token: fcmToken }) },
+      { onConflict: "endpoint" }
+    );
+  if (error) throw new Error(error.message);
+} else {
+  sqliteDb
+    .prepare("INSERT INTO push_subscriptions (flat_number, endpoint, subscription_json) VALUES (?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET flat_number = excluded.flat_number, subscription_json = excluded.subscription_json")
+    .run(flatNumber, endpoint, JSON.stringify({ type: "fcm", token: fcmToken }));
+}
+return res.json({ ok: true, flat_number: flatNumber });
+} catch (err) {
+console.error("[FCM] /api/register-device error:", err.message);
+return res.status(500).json({ ok: false, error: err.message });
+}
 });
 
 app.post('/api/push/subscribe', async (req, res) => {
