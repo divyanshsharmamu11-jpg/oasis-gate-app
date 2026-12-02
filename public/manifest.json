@@ -1,23 +1,24 @@
 {
-  "id": "/resident",
-  "name": "Oasis Gate",
-  "short_name": "Oasis Gate",
-  "start_url": "/resident",
+  "name": "Shreenath Oasis Gate",
+  "short_name": "Shreenath Oasis",
+  "description": "Society visitor entry, resident approval, and gate console",
+  "start_url": "/guard",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "orientation": "portrait",
+  "background_color": "#F8FAFC",
+  "theme_color": "#1E3A8A",
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%231E3A8A'/%3E%3Cpath d='M96 36L42 78V152H150V78L96 36Z' fill='%23FFFFFF'/%3E%3Ccircle cx='96' cy='106' r='18' fill='%231E3A8A'/%3E%3C/svg%3E",
       "sizes": "192x192",
-      "type": "image/png",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     },
     {
-      "src": "/icon-512.png",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='104' fill='%231E3A8A'/%3E%3Cpath d='M256 96L112 208V404H400V208L256 96Z' fill='%23FFFFFF'/%3E%3Ccircle cx='256' cy='282' r='48' fill='%231E3A8A'/%3E%3C/svg%3E",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]

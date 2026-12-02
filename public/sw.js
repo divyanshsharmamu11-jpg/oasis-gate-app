@@ -1,67 +1,47 @@
-self.addEventListener('push', (event) => {
-  let data = {};
-  try {
-    data = event.data ? event.data.json() : {};
-  } catch {
-    data = { title: 'Shreenath Oasis', body: event.data ? event.data.text() : 'Visitor at the gate' };
-  }
+const STATIC_CACHE = "oasis-static-v1";
+const STATIC_ASSETS = [
+  "/oasis-ui.css",
+  "/oasis-ui.js",
+  "/manifest.json",
+  "/guard",
+  "/resident",
+  "/admin"
+];
 
-  const visitId = data.visitId || data.visit_id || '';
-  const flatNumber = data.flat_number || '';
-  const title = data.title || (flatNumber ? `Gate Visitor • Flat ${flatNumber}` : 'Shreenath Oasis');
-  const body = data.body || 'Visitor is waiting at the gate.';
-
-  const options = {
-    body,
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
-    vibrate: [400, 200, 400, 200, 400],
-    requireInteraction: true,
-    tag: visitId ? `oasis-visit-${visitId}` : 'oasis-gate-visitor',
-    renotify: true,
-    data: {
-      visitId,
-      flat_number: flatNumber,
-      url: visitId ? `/resident?visitId=${encodeURIComponent(visitId)}` : '/resident'
-    },
-    actions: [
-      { action: 'allowed', title: '✓ Approve' },
-      { action: 'leave_at_gate', title: '📦 Leave at Gate' },
-      { action: 'denied', title: '✕ Deny Entry' }
-    ]
-  };
-
-  event.waitUntil(self.registration.showNotification(title, options));
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
+  );
+  self.skipWaiting();
 });
 
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const notifData = event.notification.data || {};
-  const visitId = notifData.visitId;
-  const action = event.action;
-
-  if (visitId && (action === 'allowed' || action === 'leave_at_gate' || action === 'denied')) {
-    event.waitUntil(
-      fetch(`/api/visits/${encodeURIComponent(visitId)}/decision`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision: action })
-      }).catch(() => {})
-    );
-    return;
-  }
-
-  const targetUrl = notifData.url || (visitId ? `/resident?visitId=${encodeURIComponent(visitId)}` : '/resident');
-
+self.addEventListener("activate", (event) => {
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if (client.url.includes('/resident') && 'focus' in client) {
-          client.postMessage({ type: 'OASIS_OPEN_VISIT', visitId });
-          return client.focus();
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== STATIC_CACHE).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/socket.io/")) return;
+
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((res) => {
+        if (res && res.ok && (url.pathname.endsWith(".css") || url.pathname.endsWith(".js") || url.pathname.endsWith(".json") || url.pathname.endsWith(".html") || url.pathname === "/guard" || url.pathname === "/resident" || url.pathname === "/admin")) {
+          const copy = res.clone();
+          caches.open(STATIC_CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
         }
-      }
-      if (clients.openWindow) return clients.openWindow(targetUrl);
+        return res;
+      });
     })
   );
 });

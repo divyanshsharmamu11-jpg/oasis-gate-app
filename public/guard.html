@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#1E3A8A" />
+  <link rel="manifest" href="/manifest.json" />
   <title>Shreenath Oasis — Guard Gate</title>
   <link rel="stylesheet" href="/oasis-ui.css" />
   <style>
@@ -961,6 +962,10 @@
       const rows = latestVisits.filter((v) => isSameCalendarDay(v.created_at, today));
       const el = document.getElementById('todayList');
       if (!rows.length) {
+        el.innerHTML = window.OasisUI ? window.OasisUI.emptyStateHtml('No Visitors Today', 'आज कोई आगंतुक नहीं', 'Tap a tile above to log a visitor.', 'नई प्रविष्टि के लिए ऊपर दिए गए बटन को दबाएं।') : '';
+        return;
+      }
+      if (false) {
         el.innerHTML = `
           <div class="so-empty">
             <div class="so-empty__icon" aria-hidden="true">🛡️</div>
@@ -1410,6 +1415,7 @@
 
       const el = document.getElementById('historyList');
       if (!filtered.length) {
+        if (window.OasisUI) { el.innerHTML = window.OasisUI.emptyStateHtml('No Matching Logs', 'कोई रिकॉर्ड नहीं मिला', 'Try another date or flat number.', 'अन्य तारीख या फ्लैट नंबर आज़माएं।'); return; }
         el.innerHTML = `
           <div class="so-empty">
             <div class="so-empty__icon" aria-hidden="true">📋</div>
@@ -1426,6 +1432,10 @@
 
     // DATA LOADING & REALTIME SYNC
     async function loadGuardData() {
+      if (isUnlocked && !latestVisits.length && window.OasisUI) {
+        const tEl = document.getElementById('todayList');
+        if (tEl) tEl.innerHTML = window.OasisUI.skeletonListHtml(3);
+      }
       try {
         const [visitsRes, flatsRes] = await Promise.all([
           fetch('/api/visits'),

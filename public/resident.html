@@ -1037,6 +1037,10 @@
       const recentEl = document.getElementById('recentVisitorsList');
       const recentRows = flatVisits.slice(0, 6);
       if (!recentRows.length) {
+        recentEl.innerHTML = window.OasisUI ? window.OasisUI.emptyStateHtml('No Recent Visitors', 'हाल में कोई आगंतुक नहीं', 'Recent gate visits for your flat appear here.', 'आपके फ्लैट की हाल की विज़िट यहाँ दिखेंगी।') : '';
+        return;
+      }
+      if (false) {
         recentEl.innerHTML = `
           <div class="so-empty">
             <div class="so-empty__icon" aria-hidden="true">🏡</div>
@@ -1277,6 +1281,7 @@
 
       const el = document.getElementById('residentHistoryList');
       if (!rows.length) {
+        if (window.OasisUI) { el.innerHTML = window.OasisUI.emptyStateHtml('No Visitor Records', 'कोई रिकॉर्ड नहीं मिला', 'No visitors match this filter.', 'इस फ़िल्टर के लिए कोई रिकॉर्ड नहीं है।'); return; }
         el.innerHTML = `
           <div class="so-empty">
             <h3 class="so-empty__title"><span data-en>No Visitor Records</span><span data-hi>कोई रिकॉर्ड नहीं मिला</span></h3>
@@ -1393,6 +1398,10 @@
     // DATA REFRESH & REALTIME SYNC
     async function refreshVisits() {
       if (!currentFlat) return;
+      if (!flatVisits.length && window.OasisUI) {
+        const rEl = document.getElementById('recentVisitorsList');
+        if (rEl) rEl.innerHTML = window.OasisUI.skeletonListHtml(3);
+      }
       try {
         const res = await fetch('/api/visits?flat=' + encodeURIComponent(currentFlat));
         if (res.ok) {
