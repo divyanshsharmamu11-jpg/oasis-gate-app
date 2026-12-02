@@ -379,6 +379,24 @@ app.post('/api/admin/login', (req, res) => {
   return res.status(401).json({ error: 'Invalid admin password' });
 });
 
+const FLAT_PHONES_FILE = require("path").join(__dirname, "flat_phones.json");
+function getFlatPhones() {
+  try {
+    if (fs.existsSync(FLAT_PHONES_FILE)) {
+      return JSON.parse(fs.readFileSync(FLAT_PHONES_FILE, "utf8")) || {};
+    }
+  } catch {}
+  return {};
+}
+function setFlatPhone(flatNumber, phone) {
+  const map = getFlatPhones();
+  const cleanFlat = String(flatNumber || "").trim().toUpperCase();
+  const cleanPhone = String(phone || "").trim();
+  if (cleanPhone) map[cleanFlat] = cleanPhone;
+  else delete map[cleanFlat];
+  try { fs.writeFileSync(FLAT_PHONES_FILE, JSON.stringify(map, null, 2), "utf8"); } catch {}
+}
+
 function generateFlatCode(flatNumber) {
   const clean = String(flatNumber || "").trim().toUpperCase();
   const sig = crypto
@@ -393,7 +411,8 @@ function generateFlatCode(flatNumber) {
 app.get("/api/admin/flats", requireAdmin, async (req, res) => {
   try {
     const flats = await getFlats();
-    res.json(flats.map((f) => ({ ...f, access_code: generateFlatCode(f.flat_number) })));
+    const phones = getFlatPhones();
+    res.json(flats.map((f) => ({ ...f, access_code: generateFlatCode(f.flat_number), resident_phone: phones[f.flat_number] || "" })));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -504,6 +523,9 @@ app.post('/api/admin/flats', requireAdmin, async (req, res) => {
     const flat_number = String(req.body.flat_number || '').trim().toUpperCase();
     if (!flat_number) return res.status(400).json({ error: 'Flat number required' });
     await addFlat(flat_number);
+    if (req.body && req.body.resident_phone !== undefined) {
+      setFlatPhone(flat_number, req.body.resident_phone);
+    }
     io.emit('flats_changed');
     res.json({ ok: true });
   } catch (err) {
@@ -596,7 +618,8 @@ app.post('/api/visits/:id/decision', async (req, res) => {
       activeRingIntervals.delete(visitKey);
     }
 
-    const decision = req.body.decision === 'allowed' ? 'allowed' : 'denied';
+    const rawDec = String((req.body && req.body.decision) || "").trim().toLowerCase();
+    const decision = rawDec === "allowed" ? "allowed" : rawDec === "leave_at_gate" ? "leave_at_gate" : "denied";
     const updated = await updateVisitDecision(req.params.id, decision);
     if (!updated) return res.status(404).json({ error: 'Visit not found' });
 

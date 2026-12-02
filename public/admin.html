@@ -7,141 +7,22 @@
   <title>Shreenath Oasis — Admin Panel</title>
   <link rel="stylesheet" href="/oasis-ui.css" />
   <style>
-    .so-field-label {
-      display: block;
-      font-size: var(--so-text-base);
-      font-weight: 700;
-      color: var(--so-text-secondary);
-      margin-bottom: 6px;
-    }
-
-    .so-input,
-    .so-select {
-      width: 100%;
-      min-height: var(--so-tap-min);
-      padding: 12px 14px;
-      border-radius: var(--so-radius-btn);
-      border: 2px solid var(--so-border);
-      background: var(--so-surface);
-      color: var(--so-text);
-      font-family: var(--so-font);
-      font-size: var(--so-text-base);
-      font-weight: 600;
-    }
-
-    .so-input:focus,
-    .so-select:focus {
-      outline: none;
-      border-color: var(--so-primary);
-      box-shadow: 0 0 0 3px var(--so-primary-border);
-    }
-
-    .so-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .so-allotment-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-top: 16px;
-    }
-
-    .so-allotment-item {
-      background: var(--so-surface-muted);
-      border: 1.5px solid var(--so-border);
-      border-radius: 14px;
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .so-code-badge {
-      display: inline-block;
-      margin-top: 4px;
-      padding: 4px 10px;
-      border-radius: 8px;
-      background: var(--so-primary-soft);
-      color: var(--so-primary);
-      border: 1px solid var(--so-primary-border);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-    }
-
-    .so-mini-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .so-mini-btn {
-      min-height: 44px;
-      padding: 8px 14px;
-      border-radius: 10px;
-      border: 1.5px solid var(--so-primary);
-      background: var(--so-surface);
-      color: var(--so-primary);
-      font-family: var(--so-font);
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .so-mini-btn--danger {
-      border-color: var(--so-denied);
-      background: var(--so-denied);
-      color: #FFFFFF;
-    }
-
-    .so-table-wrap {
-      width: 100%;
-      overflow-x: auto;
-      margin-top: 14px;
-      border: 1px solid var(--so-border-subtle);
-      border-radius: 12px;
-    }
-
-    .so-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: var(--so-text-base);
-      background: var(--so-surface);
-    }
-
-    .so-table th,
-    .so-table td {
-      border-bottom: 1px solid var(--so-border-subtle);
-      padding: 12px 10px;
-      text-align: left;
-      vertical-align: middle;
-    }
-
-    .so-table th {
-      background: var(--so-surface-muted);
-      color: var(--so-text-secondary);
-      font-weight: 700;
-      white-space: nowrap;
-    }
-
-    .so-thumb {
-      width: 56px;
-      height: 56px;
-      object-fit: cover;
-      border-radius: 10px;
-      border: 1px solid var(--so-border);
-      display: block;
-    }
-
-    .hidden {
-      display: none !important;
-    }
+    .so-field-label { display: block; font-size: var(--so-text-base); font-weight: 700; color: var(--so-text-secondary); margin-bottom: 6px; }
+    .so-input, .so-select { width: 100%; min-height: var(--so-tap-min); padding: 12px 14px; border-radius: var(--so-radius-btn); border: 2px solid var(--so-border); background: var(--so-surface); color: var(--so-text); font-family: var(--so-font); font-size: var(--so-text-base); font-weight: 600; }
+    .so-input:focus, .so-select:focus { outline: none; border-color: var(--so-primary); box-shadow: 0 0 0 3px var(--so-primary-border); }
+    .so-stack { display: flex; flex-direction: column; gap: 12px; }
+    .so-allotment-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .so-allotment-item { background: var(--so-surface-muted); border: 1.5px solid var(--so-border); border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .so-code-badge { display: inline-block; margin-top: 4px; padding: 4px 10px; border-radius: 8px; background: var(--so-primary-soft); color: var(--so-primary); border: 1px solid var(--so-primary-border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 16px; font-weight: 700; letter-spacing: 0.04em; }
+    .so-mini-actions { display: flex; align-items: center; gap: 8px; }
+    .so-mini-btn { min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1.5px solid var(--so-primary); background: var(--so-surface); color: var(--so-primary); font-family: var(--so-font); font-size: 15px; font-weight: 700; cursor: pointer; }
+    .so-mini-btn--danger { border-color: var(--so-denied); background: var(--so-denied); color: #FFFFFF; }
+    .so-table-wrap { width: 100%; overflow-x: auto; margin-top: 14px; border: 1px solid var(--so-border-subtle); border-radius: 12px; }
+    .so-table { width: 100%; border-collapse: collapse; font-size: var(--so-text-base); background: var(--so-surface); }
+    .so-table th, .so-table td { border-bottom: 1px solid var(--so-border-subtle); padding: 12px 10px; text-align: left; vertical-align: middle; }
+    .so-table th { background: var(--so-surface-muted); color: var(--so-text-secondary); font-weight: 700; white-space: nowrap; }
+    .so-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; border: 1px solid var(--so-border); display: block; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -149,12 +30,8 @@
     <div class="so-topbar__inner">
       <div class="so-topbar__brand">
         <h1 class="so-topbar__title">Shreenath Oasis</h1>
-        <span class="so-topbar__subtitle">
-          <span data-en>Society Admin Console</span>
-          <span data-hi>सोसाइटी एडमिन पैनल</span>
-        </span>
+        <span class="so-topbar__subtitle"><span data-en>Society Admin Console</span><span data-hi>सोसाइटी एडमिन पैनल</span></span>
       </div>
-
       <div class="so-lang-toggle" role="group" aria-label="Language">
         <button type="button" class="so-lang-toggle__btn" data-set-lang="en" aria-pressed="true">EN</button>
         <button type="button" class="so-lang-toggle__btn" data-set-lang="hi" aria-pressed="false">हिंदी</button>
@@ -163,101 +40,41 @@
   </header>
 
   <main class="so-shell">
-    <!-- Admin Login Card -->
     <section id="loginBox" class="so-card" aria-labelledby="loginTitle">
-      <div class="so-card__header">
-        <h2 id="loginTitle" class="so-card__title">
-          <span data-en>Admin Login</span>
-          <span data-hi>एडमिन लॉगिन</span>
-        </h2>
-      </div>
-
+      <div class="so-card__header"><h2 id="loginTitle" class="so-card__title"><span data-en>Admin Login</span><span data-hi>एडमिन लॉगिन</span></h2></div>
       <div class="so-stack">
         <div>
-          <label for="passInput" class="so-field-label">
-            <span data-en>Admin Password</span>
-            <span data-hi>एडमिन पासवर्ड</span>
-          </label>
+          <label for="passInput" class="so-field-label"><span data-en>Admin Password</span><span data-hi>एडमिन पासवर्ड</span></label>
           <input type="password" id="passInput" class="so-input" placeholder="Password (default: oasisadmin)" />
         </div>
-        <button type="button" class="so-btn so-btn--primary" id="loginBtn">
-          <span data-en>Unlock Console</span>
-          <span data-hi>कंसोल खोलें</span>
-        </button>
+        <button type="button" class="so-btn so-btn--primary" id="loginBtn"><span data-en>Unlock Console</span><span data-hi>कंसोल खोलें</span></button>
         <div id="loginErr" role="alert" style="color: var(--so-denied-text); font-weight: 700;"></div>
       </div>
     </section>
 
-    <!-- Admin Dashboard -->
     <div id="dashboard" class="hidden">
       <section class="so-card" aria-labelledby="flatsTitle" style="margin-bottom: 16px;">
-        <div class="so-card__header">
-          <h2 id="flatsTitle" class="so-card__title">
-            <span data-en>Allot Flats & Resident Codes</span>
-            <span data-hi>फ्लैट आवंटन और निवासी कोड</span>
-          </h2>
-        </div>
-
-        <p style="margin: 0 0 12px; color: var(--so-text-secondary); font-size: 15px;">
-          <span data-en>Only flats allotted here can log in on the Resident app using their unique Resident Code.</span>
-          <span data-hi>यहाँ आवंटित फ्लैट ही अपने निवासी कोड से ऐप में लॉगिन कर सकते हैं।</span>
-        </p>
-
+        <div class="so-card__header"><h2 id="flatsTitle" class="so-card__title"><span data-en>Allot Flats & Resident Codes</span><span data-hi>फ्लैट आवंटन और निवासी कोड</span></h2></div>
+        <p style="margin: 0 0 12px; color: var(--so-text-secondary); font-size: 15px;"><span data-en>Allot a flat with the resident mobile number (for 30s guard call fallback) and share their unique Resident Code.</span><span data-hi>निवासी के मोबाइल नंबर के साथ फ्लैट आवंटित करें और उनका निवासी कोड साझा करें।</span></p>
         <div class="so-stack">
-          <input type="text" id="newFlatInput" class="so-input" placeholder="e.g. D-401" aria-label="New Flat Number" style="text-transform: uppercase;" />
-          <button type="button" class="so-btn so-btn--allow" id="addFlatBtn">
-            <span data-en>+ Allot Flat & Generate Code</span>
-            <span data-hi>+ फ्लैट आवंटित करें</span>
-          </button>
+          <input type="text" id="newFlatInput" class="so-input" placeholder="Flat No. (e.g. D-401)" aria-label="New Flat Number" style="text-transform: uppercase;" />
+          <input type="tel" id="newFlatPhoneInput" class="so-input" placeholder="Resident Mobile (e.g. +919876543210)" aria-label="Resident Phone Number" />
+          <button type="button" class="so-btn so-btn--allow" id="addFlatBtn"><span data-en>+ Allot Flat & Generate Code</span><span data-hi>+ फ्लैट आवंटित करें</span></button>
         </div>
-
         <div id="flatsContainer" class="so-allotment-list"></div>
       </section>
 
       <section class="so-card" aria-labelledby="logsTitle">
-        <div class="so-card__header">
-          <h2 id="logsTitle" class="so-card__title">
-            <span data-en>Visitor Logs</span>
-            <span data-hi>आगंतुक रिकॉर्ड</span>
-          </h2>
-        </div>
-
+        <div class="so-card__header"><h2 id="logsTitle" class="so-card__title"><span data-en>Visitor Logs</span><span data-hi>आगंतुक रिकॉर्ड</span></h2></div>
         <div class="so-stack">
-          <div>
-            <label for="filterDate" class="so-field-label">
-              <span data-en>Filter by Date</span>
-              <span data-hi>तारीख के अनुसार फ़िल्टर</span>
-            </label>
-            <input type="date" id="filterDate" class="so-input" />
-          </div>
-
-          <div>
-            <label for="filterFlat" class="so-field-label">
-              <span data-en>Filter by Flat</span>
-              <span data-hi>फ्लैट के अनुसार फ़िल्टर</span>
-            </label>
-            <select id="filterFlat" class="so-select">
-              <option value="">All Flats</option>
-            </select>
-          </div>
-
-          <button type="button" class="so-btn so-btn--primary" id="applyFilterBtn">
-            <span data-en>Apply Filter</span>
-            <span data-hi>फ़िल्टर लागू करें</span>
-          </button>
-
+          <div><label for="filterDate" class="so-field-label"><span data-en>Filter by Date</span><span data-hi>तारीख के अनुसार फ़िल्टर</span></label><input type="date" id="filterDate" class="so-input" /></div>
+          <div><label for="filterFlat" class="so-field-label"><span data-en>Filter by Flat</span><span data-hi>फ्लैट के अनुसार फ़िल्टर</span></label><select id="filterFlat" class="so-select"><option value="">All Flats</option></select></div>
+          <button type="button" class="so-btn so-btn--primary" id="applyFilterBtn"><span data-en>Apply Filter</span><span data-hi>फ़िल्टर लागू करें</span></button>
           <div class="so-btn-row">
-            <button type="button" class="so-btn so-btn--outline" id="resetFilterBtn">
-              <span data-en>Reset</span>
-              <span data-hi>रीसेट</span>
-            </button>
-            <button type="button" class="so-btn so-btn--primary" id="exportCsvBtn">
-              <span data-en>Export CSV</span>
-              <span data-hi>CSV डाउनलोड</span>
-            </button>
+            <button type="button" class="so-btn so-btn--outline" id="resetFilterBtn"><span data-en>Reset</span><span data-hi>रीसेट</span></button>
+            <button type="button" class="so-btn so-btn--primary" id="exportCsvBtn"><span data-en>Export CSV</span><span data-hi>CSV डाउनलोड</span></button>
           </div>
         </div>
-
         <div class="so-table-wrap">
           <table class="so-table">
             <thead>
@@ -279,18 +96,9 @@
 
   <nav class="so-bottomnav" aria-label="Navigation">
     <div class="so-bottomnav__inner">
-      <a href="/admin" class="so-bottomnav__item is-active">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-        <span><span data-en>Admin</span><span data-hi>एडमिन</span></span>
-      </a>
-      <a href="/guard" class="so-bottomnav__item">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        <span><span data-en>Guard</span><span data-hi>गार्ड</span></span>
-      </a>
-      <a href="/resident" class="so-bottomnav__item">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        <span><span data-en>Resident</span><span data-hi>निवासी</span></span>
-      </a>
+      <a href="/admin" class="so-bottomnav__item is-active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span><span data-en>Admin</span><span data-hi>एडमिन</span></span></a>
+      <a href="/guard" class="so-bottomnav__item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span><span data-en>Guard</span><span data-hi>गार्ड</span></span></a>
+      <a href="/resident" class="so-bottomnav__item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span><span data-en>Resident</span><span data-hi>निवासी</span></span></a>
     </div>
   </nav>
 
@@ -298,43 +106,21 @@
   <script>
     let adminPass = '';
     let logsData = [];
-
-    function authHeaders() {
-      return { 'Content-Type': 'application/json', 'x-admin-password': adminPass };
-    }
-
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, (ch) => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[ch]));
-    }
-
+    function authHeaders() { return { 'Content-Type': 'application/json', 'x-admin-password': adminPass }; }
+    function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
     function statusChipHtml(status) {
-      if (status === 'allowed') {
-        return '<span class="so-chip so-chip--allowed"><span data-en>Allowed</span><span data-hi>अनुमति दी</span></span>';
-      }
-      if (status === 'denied') {
-        return '<span class="so-chip so-chip--denied"><span data-en>Denied</span><span data-hi>अस्वीकृत</span></span>';
-      }
+      if (status === 'allowed') return '<span class="so-chip so-chip--allowed"><span data-en>Allowed</span><span data-hi>अनुमति दी</span></span>';
+      if (status === 'leave_at_gate') return '<span class="so-chip so-chip--waiting"><span data-en>Leave at Gate</span><span data-hi>गेट पर छोड़ें</span></span>';
+      if (status === 'denied') return '<span class="so-chip so-chip--denied"><span data-en>Denied</span><span data-hi>अस्वीकृत</span></span>';
       return '<span class="so-chip so-chip--waiting"><span data-en>Waiting</span><span data-hi>प्रतीक्षा में</span></span>';
     }
-
     function copyAllotmentCode(code) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(code).catch(() => {});
-      }
-      if (window.OasisUI) {
-        window.OasisUI.showToast(`Copied ${code} • कोड कॉपी हो गया`, 'allowed');
-      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(() => {});
+      if (window.OasisUI) window.OasisUI.showToast(`Copied ${code} • कोड कॉपी हो गया`, 'allowed');
     }
-
     document.getElementById('loginBtn').onclick = async () => {
       const pw = document.getElementById('passInput').value;
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: pw })
-      });
+      const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw }) });
       if (!res.ok) {
         document.getElementById('loginErr').textContent = 'Incorrect password';
         if (window.OasisUI) window.OasisUI.showToast('Incorrect password • गलत पासवर्ड', 'denied');
@@ -348,119 +134,56 @@
       await loadFlats();
       await loadLogs();
     };
-
     async function loadFlats() {
       const res = await fetch('/api/admin/flats', { headers: authHeaders() });
       const flats = res.ok ? await res.json() : await (await fetch('/api/flats')).json();
-
       const sel = document.getElementById('filterFlat');
       const prev = sel.value;
       sel.innerHTML = '<option value="">All Flats</option>';
-      flats.forEach((f) => {
-        const opt = document.createElement('option');
-        opt.value = f.flat_number;
-        opt.textContent = f.flat_number;
-        sel.appendChild(opt);
-      });
+      flats.forEach((f) => { const opt = document.createElement('option'); opt.value = f.flat_number; opt.textContent = f.flat_number; sel.appendChild(opt); });
       sel.value = prev;
-
       const box = document.getElementById('flatsContainer');
       if (!flats.length) {
-        box.innerHTML = `
-          <div class="so-empty">
-            <h3 class="so-empty__title">
-              <span data-en>No Flats Allotted Yet</span>
-              <span data-hi>अभी तक कोई फ्लैट आवंटित नहीं है</span>
-            </h3>
-            <p class="so-empty__desc">
-              <span data-en>Enter a flat number above to allot it and generate a resident login code.</span>
-              <span data-hi>ऊपर फ्लैट नंबर दर्ज करें और निवासी कोड बनाएं।</span>
-            </p>
-          </div>
-        `;
+        box.innerHTML = '<div class="so-empty"><h3 class="so-empty__title"><span data-en>No Flats Allotted Yet</span><span data-hi>अभी तक कोई फ्लैट आवंटित नहीं है</span></h3></div>';
         return;
       }
-
-      box.innerHTML = flats
-        .map((f) => {
-          const safeFlat = escapeHtml(f.flat_number);
-          const safeCode = escapeHtml(f.access_code || '');
-          return `
-            <div class="so-allotment-item">
-              <div>
-                <div style="font-size: 18px; font-weight: 700; color: var(--so-text);">Flat ${safeFlat}</div>
-                ${safeCode ? `<span class="so-code-badge">${safeCode}</span>` : ''}
-              </div>
-              <div class="so-mini-actions">
-                ${safeCode ? `<button type="button" class="so-mini-btn" onclick="copyAllotmentCode('${safeCode}')"><span data-en>Copy Code</span><span data-hi>कोड कॉपी</span></button>` : ''}
-                <button type="button" class="so-mini-btn so-mini-btn--danger" onclick="removeFlat(${Number(f.id)})" aria-label="Revoke ${safeFlat}">
-                  <span data-en>Revoke</span><span data-hi>हटाएं</span>
-                </button>
-              </div>
-            </div>
-          `;
-        })
-        .join('');
+      box.innerHTML = flats.map((f) => {
+        const safeFlat = escapeHtml(f.flat_number);
+        const safeCode = escapeHtml(f.access_code || '');
+        const safePhone = escapeHtml(f.resident_phone || '');
+        return `<div class="so-allotment-item"><div><div style="font-size:18px;font-weight:700;color:var(--so-text);">Flat ${safeFlat}</div>${safePhone ? `<div style="font-size:14px;color:var(--so-text-secondary);margin-top:2px;">📞 ${safePhone}</div>` : ''}${safeCode ? `<span class="so-code-badge">${safeCode}</span>` : ''}</div><div class="so-mini-actions">${safeCode ? `<button type="button" class="so-mini-btn" onclick="copyAllotmentCode('${safeCode}')"><span data-en>Copy Code</span><span data-hi>कोड कॉपी</span></button>` : ''}<button type="button" class="so-mini-btn so-mini-btn--danger" onclick="removeFlat(${Number(f.id)})"><span data-en>Revoke</span><span data-hi>हटाएं</span></button></div></div>`;
+      }).join('');
     }
-
     document.getElementById('addFlatBtn').onclick = async () => {
       const val = document.getElementById('newFlatInput').value.trim().toUpperCase();
+      const phone = document.getElementById('newFlatPhoneInput').value.trim();
       if (!val) return;
-      await fetch('/api/admin/flats', {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ flat_number: val })
-      });
+      await fetch('/api/admin/flats', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ flat_number: val, resident_phone: phone }) });
       document.getElementById('newFlatInput').value = '';
+      document.getElementById('newFlatPhoneInput').value = '';
       if (window.OasisUI) window.OasisUI.showToast(`Flat ${val} allotted • फ्लैट आवंटित`, 'allowed');
       await loadFlats();
     };
-
     async function removeFlat(id) {
       await fetch(`/api/admin/flats/${id}`, { method: 'DELETE', headers: authHeaders() });
       if (window.OasisUI) window.OasisUI.showToast('Allotment revoked • आवंटन रद्द किया गया');
       await loadFlats();
     }
-
     async function loadLogs() {
       const date = document.getElementById('filterDate').value;
       const flat = document.getElementById('filterFlat').value;
       const qs = new URLSearchParams();
       if (date) qs.set('date', date);
       if (flat) qs.set('flat', flat);
-
       const res = await fetch(`/api/visits?${qs.toString()}`);
       logsData = await res.json();
-
-      document.getElementById('logsBody').innerHTML = logsData
-        .map(
-          (v) => `
-          <tr>
-            <td>${v.photo_url ? `<img src="${escapeHtml(v.photo_url)}" class="so-thumb" alt="Visitor" />` : '-'}</td>
-            <td><strong>${escapeHtml(v.flat_number)}</strong></td>
-            <td>${escapeHtml(v.visitor_name)}</td>
-            <td>${escapeHtml(v.visitor_type)}</td>
-            <td>${statusChipHtml(v.status)}</td>
-            <td>${escapeHtml(new Date(v.created_at).toLocaleString())}</td>
-          </tr>
-        `
-        )
-        .join('');
+      document.getElementById('logsBody').innerHTML = logsData.map((v) => `<tr><td>${v.photo_url ? `<img src="${escapeHtml(v.photo_url)}" class="so-thumb" alt="Visitor" />` : '-'}</td><td><strong>${escapeHtml(v.flat_number)}</strong></td><td>${escapeHtml(v.visitor_name)}</td><td>${escapeHtml(v.visitor_type)}</td><td>${statusChipHtml(v.status)}</td><td>${escapeHtml(new Date(v.created_at).toLocaleString())}</td></tr>`).join('');
     }
-
     document.getElementById('applyFilterBtn').onclick = loadLogs;
-    document.getElementById('resetFilterBtn').onclick = () => {
-      document.getElementById('filterDate').value = '';
-      document.getElementById('filterFlat').value = '';
-      loadLogs();
-    };
-
+    document.getElementById('resetFilterBtn').onclick = () => { document.getElementById('filterDate').value = ''; document.getElementById('filterFlat').value = ''; loadLogs(); };
     document.getElementById('exportCsvBtn').onclick = () => {
       const cols = ['id', 'flat_number', 'visitor_name', 'visitor_type', 'status', 'created_at', 'responded_at'];
-      const csv = [
-        cols.join(','),
-        ...logsData.map((r) => cols.map((c) => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))
-      ].join('\n');
+      const csv = [cols.join(','), ...logsData.map((r) => cols.map((c) => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
       const blob = new Blob([csv], { type: 'text/csv' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
