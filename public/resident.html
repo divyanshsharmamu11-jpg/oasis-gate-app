@@ -1403,10 +1403,16 @@
       await PushPlugin.removeAllListeners();
       PushPlugin.addListener('registration', async (token) => {
         try {
-          const r = await fetch('/api/push/fcm-register', {
+          const r = await fetch('/api/push/subscribe', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ flat_number: currentFlat, fcm_token: token.value, token: token.value })
+            body: JSON.stringify({
+              flat_number: currentFlat,
+              subscription: {
+                endpoint: 'fcm:' + token.value,
+                keys: { auth: 'fcm', p256dh: 'fcm' }
+              }
+            })
           });
           statusEl.textContent = r.ok
             ? '✓ Native Ring Alerts active for Flat ' + currentFlat
