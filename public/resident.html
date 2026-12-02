@@ -22,12 +22,6 @@
       word-break: break-word;
     }
 
-    .so-flat-bar {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
     .so-input {
       width: 100%;
       min-height: var(--so-tap-min);
@@ -36,10 +30,11 @@
       border: 2px solid var(--so-border);
       background: var(--so-surface);
       color: var(--so-text);
-      font-family: var(--so-font);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: var(--so-text-lg);
       font-weight: 700;
       text-transform: uppercase;
+      letter-spacing: 0.05em;
     }
 
     .so-input:focus {
@@ -83,20 +78,23 @@
       font-size: var(--so-text-lg);
       font-weight: 700;
       color: var(--so-text);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
     }
 
-    .so-utility-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 12px;
+    .so-logout-btn {
+      min-height: 44px;
+      padding: 6px 14px;
+      border-radius: var(--so-radius-pill);
+      border: 1.5px solid var(--so-border);
+      background: var(--so-surface-muted);
+      color: var(--so-text-secondary);
+      font-family: var(--so-font);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
     }
 
-    .so-utility-links .so-btn {
-      flex: 1 1 160px;
+    .hidden {
+      display: none !important;
     }
   </style>
   <script>
@@ -113,7 +111,7 @@
     <div class="so-topbar__inner">
       <div class="so-topbar__brand">
         <h1 class="so-topbar__title">Shreenath Oasis</h1>
-        <span class="so-topbar__subtitle" id="headerFlatLabel">
+        <span class="so-topbar__subtitle">
           <span data-en>Resident Gate Approval</span>
           <span data-hi>निवासी गेट स्वीकृति</span>
         </span>
@@ -129,83 +127,101 @@
   <main class="so-shell">
     <div id="errBox" role="alert"></div>
 
-    <!-- Live Visitor Alert Container -->
-    <div id="activeAlertContainer"></div>
-
-    <!-- Flat Selector Card -->
-    <section class="so-card" aria-labelledby="flatSectionTitle">
+    <!-- Resident Allotment Code Login View -->
+    <section id="residentLoginCard" class="so-card" aria-labelledby="resLoginTitle">
       <div class="so-card__header">
-        <h2 id="flatSectionTitle" class="so-card__title">
-          <span data-en>Your Flat Number</span>
-          <span data-hi>आपका फ्लैट नंबर</span>
+        <h2 id="resLoginTitle" class="so-card__title">
+          <span data-en>Resident Login</span>
+          <span data-hi>निवासी लॉगिन</span>
         </h2>
-        <span class="so-chip so-chip--allowed" id="activeFlatChip">A-101</span>
       </div>
 
-      <div class="so-flat-bar">
-        <input id="flatInput" class="so-input" value="A-101" aria-label="Flat Number" placeholder="A-101" />
-        <button type="button" class="so-btn so-btn--primary" id="saveFlatBtn" style="max-width: 150px;">
-          <span data-en>Save</span>
-          <span data-hi>सहेजें</span>
+      <p style="margin: 0 0 14px; color: var(--so-text-secondary);">
+        <span data-en>Enter the flat allotment code provided by Shreenath Oasis Admin.</span>
+        <span data-hi>श्रीनाथ ओएसिस एडमिन द्वारा दिया गया फ्लैट आवंटन कोड दर्ज करें।</span>
+      </p>
+
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <input
+          type="text"
+          id="allotmentCodeInput"
+          class="so-input"
+          placeholder="e.g. A101-7F2C"
+          autocomplete="off"
+          aria-label="Flat Allotment Code"
+        />
+        <button type="button" class="so-btn so-btn--primary" id="residentLoginBtn">
+          <span data-en>Verify & Enter</span>
+          <span data-hi>सत्यापित करें और प्रवेश करें</span>
         </button>
+        <div id="residentLoginErr" role="alert" style="color: var(--so-denied-text); font-weight: 700;"></div>
       </div>
     </section>
 
-    <!-- Recent Gate Activity -->
-    <section id="historySection" aria-labelledby="historyHeading">
-      <h2 id="historyHeading" class="so-section-heading" style="margin-bottom: 12px;">
-        <span>
-          <span data-en>Recent Gate Activity</span>
-          <span data-hi>हाल की गेट गतिविधि</span>
-        </span>
-      </h2>
-      <div id="historyList" class="so-list">
-        <div class="so-card" aria-busy="true">
-          <div style="display:flex; align-items:center; gap:14px;">
-            <div class="so-skeleton so-skeleton--avatar"></div>
-            <div style="flex:1;">
-              <div class="so-skeleton so-skeleton--title"></div>
-              <div class="so-skeleton so-skeleton--line"></div>
+    <!-- Authenticated Resident Dashboard (Locked to Allotted Flat) -->
+    <div id="residentDashboard" class="hidden" style="display: flex; flex-direction: column; gap: 16px;">
+      <!-- Live Visitor Alert Container -->
+      <div id="activeAlertContainer"></div>
+
+      <!-- Locked Allotted Flat Banner -->
+      <section class="so-card" aria-labelledby="allottedFlatTitle">
+        <div class="so-card__header" style="margin-bottom: 0;">
+          <div>
+            <div style="font-size: 14px; font-weight: 600; color: var(--so-text-muted);">
+              <span data-en>Admin Allotted Flat</span>
+              <span data-hi>एडमिन द्वारा आवंटित फ्लैट</span>
             </div>
+            <h2 id="allottedFlatTitle" class="so-card__title" style="font-size: 22px; margin-top: 2px;">
+              <span data-en>Flat</span> <span data-hi>फ्लैट</span> <span id="lockedFlatLabel">—</span>
+            </h2>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="so-chip so-chip--allowed">
+              <span data-en>Verified</span>
+              <span data-hi>सत्यापित</span>
+            </span>
+            <button type="button" class="so-logout-btn" id="residentLogoutBtn">
+              <span data-en>Log Out</span>
+              <span data-hi>लॉग आउट</span>
+            </button>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Alerts & Ringtone Setup Card -->
-    <section id="alertsSection" class="so-card" aria-labelledby="alertsHeading">
-      <div class="so-card__header">
-        <h2 id="alertsHeading" class="so-card__title">
-          <span data-en>Doorbell & Notifications</span>
-          <span data-hi>घंटी और सूचनाएं</span>
-        </h2>
-      </div>
+      <!-- Doorbell & Push Notifications -->
+      <section class="so-card" aria-labelledby="alertsHeading">
+        <div class="so-card__header">
+          <h2 id="alertsHeading" class="so-card__title">
+            <span data-en>Doorbell & Notifications</span>
+            <span data-hi>घंटी और सूचनाएं</span>
+          </h2>
+        </div>
 
-      <button type="button" class="so-btn so-btn--primary" id="enableRingBtn">
-        🔔 Enable Ringtone & Push
-      </button>
-
-      <div class="so-utility-links">
-        <button type="button" class="so-btn so-btn--outline" id="testPushBtn">
-          <span data-en>Test Alert</span>
-          <span data-hi>अलर्ट जांचें</span>
+        <button type="button" class="so-btn so-btn--primary" id="enableRingBtn">
+          🔔 Enable Ringtone & Push
         </button>
-        <a href="/gate_ring.wav" download="Oasis_Gate_Ring.wav" class="so-btn so-btn--outline">
-          <span data-en>Download Ringtone</span>
-          <span data-hi>रिंगटोन डाउनलोड</span>
-        </a>
-      </div>
 
-      <div id="pushStatus" class="so-push-status">
-        <span data-en>Tap "Enable Ringtone & Push" so incoming gate visits ring on this phone.</span>
-        <span data-hi>आगंतुक की घंटी बजने के लिए ऊपर दिए बटन को दबाएं।</span>
-      </div>
-    </section>
+        <div id="pushStatus" class="so-push-status">
+          <span data-en>Tap "Enable Ringtone & Push" so incoming gate visits ring on this phone.</span>
+          <span data-hi>आगंतुक की घंटी बजने के लिए ऊपर दिए बटन को दबाएं।</span>
+        </div>
+      </section>
+
+      <!-- Recent Gate Activity -->
+      <section aria-labelledby="historyHeading">
+        <h2 id="historyHeading" class="so-section-heading" style="margin-bottom: 12px;">
+          <span data-en>Recent Gate Activity</span>
+          <span data-hi>हाल की गेट गतिविधि</span>
+        </h2>
+        <div id="historyList" class="so-list"></div>
+      </section>
+    </div>
   </main>
 
   <nav class="so-bottomnav" aria-label="Navigation">
     <div class="so-bottomnav__inner">
-      <a href="#activeAlertContainer" class="so-bottomnav__item is-active">
+      <a href="/resident" class="so-bottomnav__item is-active">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         <span><span data-en>Resident</span><span data-hi>निवासी</span></span>
       </a>
@@ -223,11 +239,8 @@
   <script src="/oasis-ui.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script>
-    let flatNumber = 'A-101';
-    try { flatNumber = localStorage.getItem('oasis_flat') || 'A-101'; } catch {}
-    document.getElementById('flatInput').value = flatNumber;
-    document.getElementById('activeFlatChip').textContent = flatNumber;
-    if (window.registerOasisDevice) window.registerOasisDevice(flatNumber);
+    let flatNumber = '';
+    let allotmentCode = '';
 
     let audioCtx = null;
     let ringTimer = null;
@@ -256,6 +269,88 @@
       return outputArray;
     }
 
+    function showLoginScreen() {
+      flatNumber = '';
+      allotmentCode = '';
+      document.getElementById('residentLoginCard').classList.remove('hidden');
+      document.getElementById('residentDashboard').classList.add('hidden');
+      stopRinging();
+    }
+
+    function showResidentDashboard(verifiedFlat) {
+      flatNumber = verifiedFlat;
+      document.getElementById('lockedFlatLabel').textContent = flatNumber;
+      document.getElementById('residentLoginCard').classList.add('hidden');
+      document.getElementById('residentDashboard').classList.remove('hidden');
+      if (window.registerOasisDevice) window.registerOasisDevice(flatNumber);
+      loadVisits();
+    }
+
+    async function verifyCodeAndLogin(codeToVerify, silent = false) {
+      const errEl = document.getElementById('residentLoginErr');
+      if (!silent) errEl.textContent = '';
+      const cleanCode = String(codeToVerify || '').trim().toUpperCase();
+      if (!cleanCode) {
+        if (!silent) errEl.textContent = 'Please enter your flat allotment code.';
+        return false;
+      }
+
+      try {
+        const res = await fetch('/api/resident/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: cleanCode })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          try {
+            localStorage.removeItem('oasis_resident_code');
+            localStorage.removeItem('oasis_flat');
+          } catch {}
+          if (!silent) {
+            errEl.textContent = data.error || 'Invalid allotment code.';
+            if (window.OasisUI) window.OasisUI.showToast('Invalid code • अमान्य कोड', 'denied');
+          }
+          showLoginScreen();
+          return false;
+        }
+
+        allotmentCode = cleanCode;
+        try {
+          localStorage.setItem('oasis_resident_code', cleanCode);
+          localStorage.setItem('oasis_flat', data.flat_number);
+        } catch {}
+
+        if (!silent && window.OasisUI) {
+          window.OasisUI.showToast(`Logged in to Flat ${data.flat_number}`, 'allowed');
+        }
+        showResidentDashboard(data.flat_number);
+        return true;
+      } catch (err) {
+        if (!silent) errEl.textContent = 'Network error. Please try again.';
+        return false;
+      }
+    }
+
+    document.getElementById('residentLoginBtn').onclick = async () => {
+      const code = document.getElementById('allotmentCodeInput').value;
+      const ok = await verifyCodeAndLogin(code, false);
+      if (ok) {
+        unlockAudio();
+        await subscribePushFromGesture();
+      }
+    };
+
+    document.getElementById('residentLogoutBtn').onclick = () => {
+      try {
+        localStorage.removeItem('oasis_resident_code');
+        localStorage.removeItem('oasis_flat');
+      } catch {}
+      document.getElementById('allotmentCodeInput').value = '';
+      showLoginScreen();
+      if (window.OasisUI) window.OasisUI.showToast('Logged out • लॉग आउट हो गया');
+    };
+
     // Pre-register Service Worker and fetch VAPID key on load so button tap is direct user gesture
     async function initPushPrereqs() {
       const statusEl = document.getElementById('pushStatus');
@@ -281,6 +376,7 @@
     }
 
     async function subscribePushFromGesture() {
+      if (!flatNumber) return;
       const statusEl = document.getElementById('pushStatus');
       if (!('Notification' in window) || !('PushManager' in window)) {
         statusEl.textContent = '⚠️ Open from Home Screen icon over HTTPS to enable iOS push.';
@@ -378,31 +474,7 @@
       unlockAudio();
       playChimeBurst();
       await subscribePushFromGesture();
-      if (window.OasisUI) window.OasisUI.showToast(`Alerts active for Flat ${flatNumber}`, 'allowed');
-    };
-
-    document.getElementById('testPushBtn').onclick = async () => {
-      const statusEl = document.getElementById('pushStatus');
-      statusEl.textContent = 'Sending test push...';
-      const res = await fetch('/api/push/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ flat_number: flatNumber })
-      });
-      const data = await res.json();
-      statusEl.textContent = res.ok
-        ? 'Test push sent: ' + JSON.stringify(data.results)
-        : 'Test error: ' + (data.error || 'Failed');
-    };
-
-    document.getElementById('saveFlatBtn').onclick = async () => {
-      flatNumber = document.getElementById('flatInput').value.trim().toUpperCase() || 'A-101';
-      document.getElementById('activeFlatChip').textContent = flatNumber;
-      try { localStorage.setItem('oasis_flat', flatNumber); } catch {}
-      if (window.registerOasisDevice) window.registerOasisDevice(flatNumber);
-      if (window.OasisUI) window.OasisUI.showToast(`Flat set to ${flatNumber} • फ्लैट ${flatNumber}`);
-      await subscribePushFromGesture();
-      loadVisits();
+      if (window.OasisUI && flatNumber) window.OasisUI.showToast(`Alerts active for Flat ${flatNumber}`, 'allowed');
     };
 
     async function decide(id, decision) {
@@ -433,6 +505,7 @@
     }
 
     function renderVisits(visits) {
+      if (!flatNumber) return;
       const myVisits = visits.filter((v) => v.flat_number === flatNumber);
       const pending = myVisits.find((v) => v.status === 'pending');
       const alertBox = document.getElementById('activeAlertContainer');
@@ -523,6 +596,7 @@
     }
 
     async function loadVisits() {
+      if (!flatNumber) return;
       try {
         const res = await fetch('/api/visits');
         const rows = await res.json();
@@ -533,6 +607,7 @@
     if (typeof io === 'function') {
       const socket = io();
       socket.on('new_visitor', (v) => {
+        if (!flatNumber) return;
         if (v && v.flat_number === flatNumber && window.triggerOasisVisitorAlert) window.triggerOasisVisitorAlert(v);
         if (v.flat_number === flatNumber) unlockAudio();
         loadVisits();
@@ -543,7 +618,16 @@
     initPushPrereqs();
     document.addEventListener('pointerdown', () => { if (!soundUnlocked) unlockAudio(); }, { once: true });
     window.addEventListener('focus', () => { unlockAudio(); loadVisits(); });
-    loadVisits();
+
+    (async function bootResidentSession() {
+      let savedCode = '';
+      try { savedCode = localStorage.getItem('oasis_resident_code') || ''; } catch {}
+      if (savedCode) {
+        await verifyCodeAndLogin(savedCode, true);
+      } else {
+        showLoginScreen();
+      }
+    })();
   </script>
   <script src="/native-alerts.js"></script>
   <audio id="gateRingAudio" src="/gate_ring.wav" preload="auto" loop></audio>

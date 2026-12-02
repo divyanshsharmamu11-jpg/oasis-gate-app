@@ -378,6 +378,41 @@ app.post('/api/admin/login', (req, res) => {
   return res.status(401).json({ error: 'Invalid admin password' });
 });
 
+function generateFlatCode(flatNumber) {
+  const clean = String(flatNumber || "").trim().toUpperCase();
+  const sig = crypto
+    .createHmac("sha256", String(ADMIN_PASSWORD || "oasisadmin"))
+    .update("shreenath-oasis-flat:" + clean)
+    .digest("hex")
+    .slice(0, 4)
+    .toUpperCase();
+  return clean.replace(/[^A-Z0-9]/g, "") + "-" + sig;
+}
+
+app.get("/api/admin/flats", requireAdmin, async (req, res) => {
+  try {
+    const flats = await getFlats();
+    res.json(flats.map((f) => ({ ...f, access_code: generateFlatCode(f.flat_number) })));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/resident/login", async (req, res) => {
+  try {
+    const rawCode = String((req.body && req.body.code) || "").trim().toUpperCase();
+    if (!rawCode) return res.status(400).json({ error: "Allotment code is required" });
+    const flats = await getFlats();
+    const match = flats.find((f) => generateFlatCode(f.flat_number) === rawCode);
+    if (!match) {
+      return res.status(401).json({ error: "Invalid allotment code. Contact Shreenath Oasis Admin." });
+    }
+    return res.json({ ok: true, flat_number: match.flat_number });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/push/public-key', (req, res) => {
   res.json({ publicKey: vapidKeys.publicKey });
 });

@@ -42,40 +42,62 @@
       gap: 12px;
     }
 
-    .so-flat-chips {
+    .so-allotment-list {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
       gap: 10px;
-      margin-top: 14px;
+      margin-top: 16px;
     }
 
-    .so-flat-chip {
-      min-height: 44px;
+    .so-allotment-item {
+      background: var(--so-surface-muted);
+      border: 1.5px solid var(--so-border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .so-code-badge {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 4px 10px;
+      border-radius: 8px;
       background: var(--so-primary-soft);
       color: var(--so-primary);
-      border: 1.5px solid var(--so-primary-border);
-      padding: 6px 12px;
-      border-radius: var(--so-radius-pill);
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-size: var(--so-text-base);
+      border: 1px solid var(--so-primary-border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 16px;
       font-weight: 700;
+      letter-spacing: 0.04em;
     }
 
-    .so-flat-chip__remove {
-      min-width: 32px;
-      min-height: 32px;
-      border: none;
-      border-radius: 50%;
-      background: var(--so-denied);
-      color: #FFFFFF;
-      font-size: 14px;
+    .so-mini-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .so-mini-btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1.5px solid var(--so-primary);
+      background: var(--so-surface);
+      color: var(--so-primary);
+      font-family: var(--so-font);
+      font-size: 15px;
       font-weight: 700;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+    }
+
+    .so-mini-btn--danger {
+      border-color: var(--so-denied);
+      background: var(--so-denied);
+      color: #FFFFFF;
     }
 
     .so-table-wrap {
@@ -171,20 +193,25 @@
       <section class="so-card" aria-labelledby="flatsTitle" style="margin-bottom: 16px;">
         <div class="so-card__header">
           <h2 id="flatsTitle" class="so-card__title">
-            <span data-en>Manage Society Flats</span>
-            <span data-hi>सोसाइटी फ्लैट प्रबंधित करें</span>
+            <span data-en>Allot Flats & Resident Codes</span>
+            <span data-hi>फ्लैट आवंटन और निवासी कोड</span>
           </h2>
         </div>
 
+        <p style="margin: 0 0 12px; color: var(--so-text-secondary); font-size: 15px;">
+          <span data-en>Only flats allotted here can log in on the Resident app using their unique Resident Code.</span>
+          <span data-hi>यहाँ आवंटित फ्लैट ही अपने निवासी कोड से ऐप में लॉगिन कर सकते हैं।</span>
+        </p>
+
         <div class="so-stack">
-          <input type="text" id="newFlatInput" class="so-input" placeholder="e.g. D-401" aria-label="New Flat Number" />
+          <input type="text" id="newFlatInput" class="so-input" placeholder="e.g. D-401" aria-label="New Flat Number" style="text-transform: uppercase;" />
           <button type="button" class="so-btn so-btn--allow" id="addFlatBtn">
-            <span data-en>+ Add Flat</span>
-            <span data-hi>+ फ्लैट जोड़ें</span>
+            <span data-en>+ Allot Flat & Generate Code</span>
+            <span data-hi>+ फ्लैट आवंटित करें</span>
           </button>
         </div>
 
-        <div id="flatsContainer" class="so-flat-chips"></div>
+        <div id="flatsContainer" class="so-allotment-list"></div>
       </section>
 
       <section class="so-card" aria-labelledby="logsTitle">
@@ -292,6 +319,15 @@
       return '<span class="so-chip so-chip--waiting"><span data-en>Waiting</span><span data-hi>प्रतीक्षा में</span></span>';
     }
 
+    function copyAllotmentCode(code) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      if (window.OasisUI) {
+        window.OasisUI.showToast(`Copied ${code} • कोड कॉपी हो गया`, 'allowed');
+      }
+    }
+
     document.getElementById('loginBtn').onclick = async () => {
       const pw = document.getElementById('passInput').value;
       const res = await fetch('/api/admin/login', {
@@ -314,8 +350,8 @@
     };
 
     async function loadFlats() {
-      const res = await fetch('/api/flats');
-      const flats = await res.json();
+      const res = await fetch('/api/admin/flats', { headers: authHeaders() });
+      const flats = res.ok ? await res.json() : await (await fetch('/api/flats')).json();
 
       const sel = document.getElementById('filterFlat');
       const prev = sel.value;
@@ -329,10 +365,41 @@
       sel.value = prev;
 
       const box = document.getElementById('flatsContainer');
+      if (!flats.length) {
+        box.innerHTML = `
+          <div class="so-empty">
+            <h3 class="so-empty__title">
+              <span data-en>No Flats Allotted Yet</span>
+              <span data-hi>अभी तक कोई फ्लैट आवंटित नहीं है</span>
+            </h3>
+            <p class="so-empty__desc">
+              <span data-en>Enter a flat number above to allot it and generate a resident login code.</span>
+              <span data-hi>ऊपर फ्लैट नंबर दर्ज करें और निवासी कोड बनाएं।</span>
+            </p>
+          </div>
+        `;
+        return;
+      }
+
       box.innerHTML = flats
-        .map(
-          (f) => `<span class="so-flat-chip">${escapeHtml(f.flat_number)} <button type="button" class="so-flat-chip__remove" onclick="removeFlat(${Number(f.id)})" aria-label="Remove ${escapeHtml(f.flat_number)}">✕</button></span>`
-        )
+        .map((f) => {
+          const safeFlat = escapeHtml(f.flat_number);
+          const safeCode = escapeHtml(f.access_code || '');
+          return `
+            <div class="so-allotment-item">
+              <div>
+                <div style="font-size: 18px; font-weight: 700; color: var(--so-text);">Flat ${safeFlat}</div>
+                ${safeCode ? `<span class="so-code-badge">${safeCode}</span>` : ''}
+              </div>
+              <div class="so-mini-actions">
+                ${safeCode ? `<button type="button" class="so-mini-btn" onclick="copyAllotmentCode('${safeCode}')"><span data-en>Copy Code</span><span data-hi>कोड कॉपी</span></button>` : ''}
+                <button type="button" class="so-mini-btn so-mini-btn--danger" onclick="removeFlat(${Number(f.id)})" aria-label="Revoke ${safeFlat}">
+                  <span data-en>Revoke</span><span data-hi>हटाएं</span>
+                </button>
+              </div>
+            </div>
+          `;
+        })
         .join('');
     }
 
@@ -345,13 +412,13 @@
         body: JSON.stringify({ flat_number: val })
       });
       document.getElementById('newFlatInput').value = '';
-      if (window.OasisUI) window.OasisUI.showToast(`Flat ${val} added • फ्लैट जोड़ा गया`, 'allowed');
+      if (window.OasisUI) window.OasisUI.showToast(`Flat ${val} allotted • फ्लैट आवंटित`, 'allowed');
       await loadFlats();
     };
 
     async function removeFlat(id) {
       await fetch(`/api/admin/flats/${id}`, { method: 'DELETE', headers: authHeaders() });
-      if (window.OasisUI) window.OasisUI.showToast('Flat removed • फ्लैट हटाया गया');
+      if (window.OasisUI) window.OasisUI.showToast('Allotment revoked • आवंटन रद्द किया गया');
       await loadFlats();
     }
 
