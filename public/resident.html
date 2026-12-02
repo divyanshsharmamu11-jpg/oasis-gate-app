@@ -187,7 +187,9 @@
     function renderVisits(visits) {
       if (!flatNumber) return;
       const myVisits = visits.filter((v) => v.flat_number === flatNumber);
-      const pending = myVisits.find((v) => v.status === 'pending');
+      const params = new URLSearchParams(window.location.search);
+      const targetVisitId = params.get("visitId");
+      const pending = (targetVisitId && myVisits.find((v) => String(v.id) === String(targetVisitId) && v.status === "pending")) || myVisits.find((v) => v.status === 'pending');
       const alertBox = document.getElementById('activeAlertContainer');
       if (pending) {
         startRinging();
