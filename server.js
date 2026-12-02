@@ -56,6 +56,51 @@ webpush.setVapidDetails(
   vapidKeys.privateKey
 );
 
+
+const admin = require("firebase-admin");
+const firebaseServiceAccountPath = path.join(__dirname, "firebase-service-account.json");
+let fcmMessaging = null;
+if (fs.existsSync(firebaseServiceAccountPath)) {
+  try {
+    if (!admin.apps.length) {
+      admin.initializeApp({
+        credential: admin.credential.cert(require(firebaseServiceAccountPath)),
+      });
+    }
+    fcmMessaging = admin.messaging();
+    console.log("[FCM] Firebase Admin initialized");
+  } catch (err) {
+    console.error("[FCM] Init failed:", err.message);
+  }
+}
+
+async function sendGateFcmNotification(fcmToken, visit) {
+  if (!fcmMessaging || !fcmToken) return;
+  const flatNumber = visit.flat_number || "";
+  const visitorName = visit.visitor_name || "Visitor";
+  const visitorType = visit.visitor_type || "Guest";
+  await fcmMessaging.send({
+    token: fcmToken,
+    notification: {
+      title: `Gate Approval: ${visitorName}`,
+      body: flatNumber ? `${visitorType} waiting at gate for ${flatNumber}` : `${visitorType} waiting at the gate`,
+    },
+    data: {
+      visitId: String(visit.id || ""),
+      flatNumber: String(flatNumber),
+      visitorName: String(visitorName),
+      visitorType: String(visitorType),
+    },
+    android: {
+      priority: "high",
+      notification: {
+        channelId: "oasis-visitor-ring-v1",
+        sound: "gate_ring",
+        visibility: "public",
+      },
+    },
+  });
+}
 const DEFAULT_FLATS = ['A-101', 'A-102', 'A-103', 'A-104', 'B-201', 'B-202', 'B-203', 'B-204', 'C-301'];
 
 let supabase = null;
@@ -293,6 +338,21 @@ async function sendBackgroundPush(visit) {
 
   console.log(`[WebPush] Sending to ${subs.length} device(s) for flat ${visit.flat_number}`);
   for (const row of subs) {
+      if (typeof row.endpoint === "string" && row.endpoint.startsWith("fcm:")) {
+        const fcmToken = row.endpoint.slice(4);
+        try {
+          await sendGateFcmNotification(fcmToken, visit);
+          console.log(`[FCM] Delivered #${row.id} -> gate_ring`);
+        } catch (err) {
+          const code = err && (err.code || (err.errorInfo && err.errorInfo.code) || "");
+          if (String(code).includes("registration-token-not-registered")) {
+            await deletePushSubById(row.id);
+          } else {
+            console.error("[FCM] Send failed:", err.message);
+          }
+        }
+        continue;
+      }
     try {
       const subObj = JSON.parse(row.subscription_json);
       const resPush = await webpush.sendNotification(subObj, payload, {
@@ -320,6 +380,24 @@ app.post('/api/admin/login', (req, res) => {
 
 app.get('/api/push/public-key', (req, res) => {
   res.json({ publicKey: vapidKeys.publicKey });
+});
+
+
+app.post("/api/register-device", async (req, res) => {
+  try {
+    const flatNumber = String((req.body && req.body.flat_number) || "").trim().toUpperCase();
+    const fcmToken = String((req.body && req.body.fcm_token) || "").trim();
+    if (!flatNumber || !fcmToken) {
+      return res.status(400).json({ ok: false, error: "flat_number and fcm_token are required" });
+    }
+    await ensureFlatExists(flatNumber);
+    const endpoint = `fcm:${fcmToken}`;
+    await upsertPushSub(flatNumber, endpoint, { type: "fcm", token: fcmToken });
+    return res.json({ ok: true, flat_number: flatNumber });
+  } catch (err) {
+    console.error("[FCM] /api/register-device error:", err.message);
+    return res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 app.post('/api/push/subscribe', async (req, res) => {

@@ -79,6 +79,7 @@
     let flatNumber = 'A-101';
     try { flatNumber = localStorage.getItem('oasis_flat') || 'A-101'; } catch {}
     document.getElementById('flatInput').value = flatNumber;
+    if (window.registerOasisDevice) window.registerOasisDevice(flatNumber);
 
     let audioCtx = null;
     let ringTimer = null;
@@ -236,6 +237,7 @@
     document.getElementById('saveFlatBtn').onclick = async () => {
       flatNumber = document.getElementById('flatInput').value.trim().toUpperCase() || 'A-101';
       try { localStorage.setItem('oasis_flat', flatNumber); } catch {}
+      if (window.registerOasisDevice) window.registerOasisDevice(flatNumber);
       await subscribePushFromGesture();
       loadVisits();
     };
@@ -296,6 +298,7 @@
     if (typeof io === 'function') {
       const socket = io();
       socket.on('new_visitor', (v) => {
+        if (v && v.flat_number === flatNumber && window.triggerOasisVisitorAlert) window.triggerOasisVisitorAlert(v);
         if (v.flat_number === flatNumber) unlockAudio();
         loadVisits();
       });
