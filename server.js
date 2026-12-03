@@ -699,6 +699,18 @@ app.post("/api/visits/:id/exit", async (req, res) => {
 
     if (visit) {
       io.emit("visit_exited", visit);
+      try {
+        const flatKey = String(visit.flat_number || "").trim().toUpperCase();
+        const prefs = Object.assign(getDefaultLeavePrefs(), flatLeavePrefsMem.get(flatKey) || {});
+        const cat = classifyVisitorLeaveCategory(visit.visitor_type);
+        if (prefs[cat] && typeof sendBackgroundPush === "function") {
+          const leaveNotice = Object.assign({}, visit, {
+            visitor_name: (visit.visitor_name || "Visitor") + " has left the premises.",
+            status: "exited"
+          });
+          await sendBackgroundPush(leaveNotice);
+        }
+      } catch (_) {}
       io.emit("visits_changed", visit);
     }
     res.json({ ok: true, visit });
@@ -820,6 +832,105 @@ async function cleanupOldPhotos30Days() {
 }
 setTimeout(cleanupOldPhotos30Days, 15000);
 setInterval(cleanupOldPhotos30Days, 12 * 60 * 60 * 1000);
+
+
+const flatLeavePrefsMem = new Map();
+function getDefaultLeavePrefs() {
+  return { guest: true, daily_help: true, delivery: false };
+}
+function classifyVisitorLeaveCategory(vType) {
+  const t = String(vType || "").toLowerCase();
+  if (t.includes("deliver") || t.includes("swiggy") || t.includes("zomato") || t.includes("amazon") || t.includes("courier")) return "delivery";
+  if (t.includes("help") || t.includes("maid") || t.includes("cook") || t.includes("driver") || t.includes("milk") || t.includes("clean")) return "daily_help";
+  return "guest";
+}
+
+app.get("/api/flats/:flat/leave-prefs", (req, res) => {
+  const flat = String(req.params.flat || "").trim().toUpperCase();
+  const prefs = Object.assign(getDefaultLeavePrefs(), flatLeavePrefsMem.get(flat) || {});
+  res.json({ ok: true, flat_number: flat, prefs });
+});
+
+app.post("/api/flats/:flat/leave-prefs", (req, res) => {
+  const flat = String(req.params.flat || "").trim().toUpperCase();
+  const body = req.body || {};
+  const next = Object.assign(getDefaultLeavePrefs(), flatLeavePrefsMem.get(flat) || {});
+  if (typeof body.guest === "boolean") next.guest = body.guest;
+  if (typeof body.daily_help === "boolean") next.daily_help = body.daily_help;
+  if (typeof body.delivery === "boolean") next.delivery = body.delivery;
+  flatLeavePrefsMem.set(flat, next);
+  res.json({ ok: true, flat_number: flat, prefs: next });
+});
+
+app.post("/api/admin/visits/:id/correct-time", async (req, res) => {
+  try {
+    const id = req.params.id;
+    const body = req.body || {};
+    const field = body.field === "entered_at" ? "entered_at" : (body.field === "exited_at" ? "exited_at" : "");
+    const newValue = String(body.new_value || "").trim();
+    const reason = String(body.reason || "").trim();
+    const changedBy = String(body.changed_by || "admin").trim() || "admin";
+
+    if (!field) return res.status(400).json({ error: "field must be entered_at or exited_at" });
+    if (!newValue) return res.status(400).json({ error: "new_value is required" });
+    if (!reason) return res.status(400).json({ error: "reason is required" });
+
+    let visit = null;
+    if (!USE_SUPABASE && sqliteDb) {
+      visit = sqliteDb.prepare("SELECT * FROM visits WHERE id = ?").get(id);
+      if (!visit) return res.status(404).json({ error: "Visit not found" });
+      const oldValue = visit[field] || null;
+      const nextInside = field === "exited_at" ? "exited" : (visit.exited_at ? "exited" : "inside");
+      sqliteDb.prepare("UPDATE visits SET " + field + " = ?, inside_status = ? WHERE id = ?").run(newValue, nextInside, id);
+      sqliteDb.prepare("INSERT INTO visit_time_audits (visit_id, field_changed, old_value, new_value, reason, changed_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(String(id), field, oldValue, newValue, reason, changedBy, new Date().toISOString());
+      visit = sqliteDb.prepare("SELECT * FROM visits WHERE id = ?").get(id);
+    } else if (USE_SUPABASE && supabase) {
+      const { data: rows, error: selErr } = await supabase.from("visits").select("*").eq("id", id).limit(1);
+      if (selErr) throw selErr;
+      if (!rows || !rows[0]) return res.status(404).json({ error: "Visit not found" });
+      const oldValue = rows[0][field] || null;
+      const nextInside = field === "exited_at" ? "exited" : (rows[0].exited_at ? "exited" : "inside");
+      const { data: updRows, error: updErr } = await supabase
+        .from("visits")
+        .update({ [field]: newValue, inside_status: nextInside })
+        .eq("id", id)
+        .select("*");
+      if (updErr) throw updErr;
+      await supabase.from("visit_time_audits").insert([{
+        visit_id: String(id),
+        field_changed: field,
+        old_value: oldValue,
+        new_value: newValue,
+        reason,
+        changed_by: changedBy,
+        created_at: new Date().toISOString()
+      }]);
+      visit = (updRows && updRows[0]) || rows[0];
+    }
+
+    if (visit) io.emit("visits_changed", visit);
+    res.json({ ok: true, visit });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get("/api/admin/time-audits", async (req, res) => {
+  try {
+    let audits = [];
+    if (!USE_SUPABASE && sqliteDb) {
+      audits = sqliteDb.prepare("SELECT * FROM visit_time_audits ORDER BY id DESC LIMIT 100").all();
+    } else if (USE_SUPABASE && supabase) {
+      const { data, error } = await supabase.from("visit_time_audits").select("*").order("id", { ascending: false }).limit(100);
+      if (error) throw error;
+      audits = data || [];
+    }
+    res.json({ ok: true, audits });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 app.get('/resident', (req, res) => res.sendFile(path.join(__dirname, 'public', 'resident.html')));
 app.get('/guard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'guard.html')));
