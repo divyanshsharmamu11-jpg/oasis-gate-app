@@ -2344,5 +2344,134 @@
 })();
 </script>
 
+
+<!-- oasis_left_remove_fix_v4 -->
+<script>
+(function() {
+  const EXITED_IDS_KEY = "oasis_guard_exited_ids_v4";
+
+  function loadExitedMap() {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(EXITED_IDS_KEY) || "{}");
+      const now = Date.now();
+      const clean = {};
+      Object.keys(raw).forEach(function(k) {
+        if (now - Number(raw[k]) < 15 * 60 * 1000) clean[k] = raw[k];
+      });
+      return clean;
+    } catch (_) { return {}; }
+  }
+
+  function markExitedLocally(id) {
+    if (!id) return;
+    const map = loadExitedMap();
+    map[String(id)] = Date.now();
+    try { sessionStorage.setItem(EXITED_IDS_KEY, JSON.stringify(map)); } catch (_) {}
+  }
+
+  function unmarkExitedLocally(id) {
+    if (!id) return;
+    const map = loadExitedMap();
+    delete map[String(id)];
+    try { sessionStorage.setItem(EXITED_IDS_KEY, JSON.stringify(map)); } catch (_) {}
+  }
+
+  function pruneExitedFromDom() {
+    const map = loadExitedMap();
+    const ids = Object.keys(map);
+    if (!ids.length) return;
+    ids.forEach(function(id) {
+      document.querySelectorAll("[data-visit-id="" + id.replace(/"/g, "") + ""]").forEach(function(el) {
+        const card = el.closest(".oi-card, .visit-card, .card, li, tr, [data-visit-id]") || el;
+        if (card && card.parentElement && card.id !== "oasisInsidePanel") {
+          card.parentElement.removeChild(card);
+        }
+      });
+    });
+  }
+
+  // Filter out locally marked exited visits on /api/visits responses inside Guard UI
+  const origFetch = window.fetch;
+  window.fetch = async function(input, init) {
+    const res = await origFetch.apply(this, arguments);
+    try {
+      const url = typeof input === "string" ? input : (input && input.url) || "";
+      if (url.includes("/api/visits") && (!init || String(init.method || "GET").toUpperCase() === "GET")) {
+        const map = loadExitedMap();
+        const keys = Object.keys(map);
+        if (keys.length) {
+          const clone = res.clone();
+          const data = await clone.json();
+          const filterItem = function(v) {
+            if (!v || v.id == null) return true;
+            return !map[String(v.id)];
+          };
+          let modified = null;
+          if (Array.isArray(data)) modified = data.filter(filterItem);
+          else if (data && Array.isArray(data.visits)) modified = Object.assign({}, data, { visits: data.visits.filter(filterItem) });
+          if (modified !== null) {
+            return new Response(JSON.stringify(modified), {
+              status: res.status,
+              statusText: res.statusText,
+              headers: { "Content-Type": "application/json" }
+            });
+          }
+        }
+      }
+    } catch (_) {}
+    return res;
+  };
+
+  document.addEventListener("click", async function(e) {
+    const t = e.target;
+    if (!t) return;
+
+    const btn = t.closest(".oi-left-btn, [data-exit-visit-id], button");
+    if (!btn) return;
+    const label = (btn.textContent || "").trim().toLowerCase();
+    const isLeftBtn = btn.classList.contains("oi-left-btn") || btn.hasAttribute("data-exit-visit-id") || label.includes("visitor left") || label.includes("left");
+    if (!isLeftBtn || btn.id === "oiUndoBtn") return;
+
+    const card = btn.closest(".oi-card, .visit-card, .card, li, tr") || btn.parentElement;
+    const vid = btn.getAttribute("data-exit-visit-id") || (card && (card.getAttribute("data-visit-id") || card.dataset.visitId)) || "";
+
+    if (vid) markExitedLocally(vid);
+    if (card && card.parentElement && card.id !== "oasisInsidePanel") {
+      card.remove();
+    }
+
+    const remainingCards = document.querySelectorAll("#oiListBox .oi-card").length;
+    const countEl = document.getElementById("oiCountTxt");
+    const shiftEl = document.getElementById("oiShiftTxt");
+    if (countEl) countEl.textContent = String(remainingCards);
+    if (shiftEl) shiftEl.textContent = "Shift check: " + remainingCards + " Still inside";
+    if (remainingCards === 0) {
+      const box = document.getElementById("oiListBox");
+      if (box) box.innerHTML = "<div class='oi-sub'>No visitors currently inside</div>";
+    }
+
+    if (vid) {
+      try {
+        await origFetch("/api/visits/" + encodeURIComponent(vid) + "/exit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ guard_id: "guard", exited_at: new Date().toISOString() })
+        });
+      } catch (_) {}
+    }
+  }, true);
+
+  document.addEventListener("click", function(e) {
+    if (e.target && e.target.id === "oiUndoBtn") {
+      const bar = document.getElementById("oasisUndoBar");
+      const vid = bar && bar.dataset.visitId;
+      if (vid) unmarkExitedLocally(vid);
+    }
+  }, true);
+
+  setInterval(pruneExitedFromDom, 1000);
+})();
+</script>
+
 </body>
 </html>
