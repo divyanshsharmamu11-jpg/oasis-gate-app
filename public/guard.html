@@ -402,6 +402,30 @@
       display: none !important;
     }
   </style>
+
+<!-- oasis_clean_pin_keypad_v1 -->
+<style>
+  #screenLogin button,
+  #screenLogin .pin-key,
+  #screenLogin [class*="pin"] button,
+  #screenLogin [class*="keypad"] button {
+    outline: none !important;
+    box-shadow: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+    -webkit-focus-ring-color: transparent !important;
+  }
+  #screenLogin button:focus,
+  #screenLogin button:focus-visible,
+  #screenLogin button:active {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+  #screenLogin button:active {
+    transform: scale(0.95);
+    filter: brightness(0.95);
+  }
+</style>
+
 </head>
 <body>
   <header class="so-topbar">
