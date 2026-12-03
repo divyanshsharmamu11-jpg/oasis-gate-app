@@ -1557,5 +1557,44 @@
 })();
 </script>
 
+
+<!-- Stage 4: Resident Vehicle Line (oasis_stage4_res_veh_v1) -->
+<script>
+(function() {
+  function formatSpacedPlate(raw) {
+    const s = String(raw || "").toUpperCase().replace(/\s+/g, "");
+    const m = s.match(/^([A-Z]{2}[0-9]{1,2})([A-Z]{0,3})([0-9]{3,4})$/);
+    if (m) return [m[1], m[2], m[3]].filter(Boolean).join(" ");
+    return s;
+  }
+  async function attachResidentVehicles() {
+    try {
+      const r = await fetch("/api/visits");
+      if (!r.ok) return;
+      const d = await r.json();
+      const rows = Array.isArray(d) ? d : (Array.isArray(d.visits) ? d.visits : []);
+      const byId = new Map();
+      rows.forEach(function(v) { if (v && v.id != null) byId.set(String(v.id), v); });
+      document.querySelectorAll("[data-visit-id]").forEach(function(el) {
+        const v = byId.get(String(el.getAttribute("data-visit-id")));
+        if (!v || !v.vehicle_number) return;
+        let line = el.querySelector(".oasis-res-veh");
+        if (!line) {
+          line = document.createElement("div");
+          line.className = "oasis-res-veh";
+          line.style.cssText = "font-size:16px;font-weight:700;color:#1e3a8a;margin-top:4px;";
+          el.appendChild(line);
+        }
+        line.textContent = "Vehicle / वाहन: " + formatSpacedPlate(v.vehicle_number);
+      });
+    } catch (_) {}
+  }
+  window.addEventListener("DOMContentLoaded", function() {
+    attachResidentVehicles();
+    setInterval(attachResidentVehicles, 15000);
+  });
+})();
+</script>
+
 </body>
 </html>
