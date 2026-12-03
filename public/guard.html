@@ -3340,5 +3340,37 @@
 })();
 </script>
 
+
+<!-- oasis_ensure_review_list_v1 -->
+<style>
+  #oasisInsidePanel {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+</style>
+<script>
+(function() {
+  function mountReviewPanel() {
+    if (document.getElementById("oasisInsidePanel")) return;
+    const host =
+      document.querySelector("#screenGuard, #guardDashboard, #mainGuard, main, .container, body") ||
+      document.body;
+    if (!host) return;
+    const panel = document.createElement("div");
+    panel.id = "oasisInsidePanel";
+    panel.innerHTML =
+      "<div style='display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;'>" +
+        "<strong style='font-size:15px;color:#0f172a;'>Review List · Inside Now (<span id='oiCountTxt'>0</span>)</strong>" +
+        "<span id='oiShiftTxt' style='font-size:12px;color:#64748b;'>Shift check: 0 Still inside</span>" +
+      "</div>" +
+      "<div id='oiListBox'><div class='oi-sub'>No visitors currently inside</div></div>";
+    host.prepend(panel);
+  }
+  window.addEventListener("load", mountReviewPanel);
+  setInterval(mountReviewPanel, 1000);
+})();
+</script>
+
 </body>
 </html>
