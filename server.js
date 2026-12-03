@@ -322,7 +322,14 @@ async function deletePushSubById(id) {
 }
 
 async function sendBackgroundPush(visit) {
-  const subs = await getPushSubsForFlat(visit.flat_number);
+  const rawSubs = await getPushSubsForFlat(visit.flat_number);
+  const seenEndpoints = new Set();
+  const subs = rawSubs.filter((s) => {
+    const ep = String(s.endpoint || s.subscription_json || "");
+    if (!ep || seenEndpoints.has(ep)) return false;
+    seenEndpoints.add(ep);
+    return true;
+  });
   const payload = JSON.stringify({
     visitId: visit.id,
     flat_number: visit.flat_number,
@@ -575,27 +582,7 @@ app.post('/api/visits', upload.single('photo'), async (req, res) => {
     }
 
     let ringCount = 0;
-    const ringInterval = setInterval(async () => {
-      ringCount++;
-      if (ringCount >= 6) {
-        clearInterval(ringInterval);
-        activeRingIntervals.delete(visitKey);
-        return;
-      }
-      try {
-        const current = await getVisitById(visit.id);
-        if (!current || current.status !== 'pending') {
-          clearInterval(ringInterval);
-          activeRingIntervals.delete(visitKey);
-          return;
-        }
-        await sendBackgroundPush(current);
-      } catch {
-        clearInterval(ringInterval);
-        activeRingIntervals.delete(visitKey);
-      }
-    }, 5000);
-    activeRingIntervals.set(visitKey, ringInterval);
+    // Single push per visit (no 5s repeat spam after user sees/answers call)
 
     res.json({ ok: true, visit });
   } catch (err) {
