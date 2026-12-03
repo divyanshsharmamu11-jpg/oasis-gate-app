@@ -401,5 +401,85 @@
   Visitor and vehicle photos are stored for 30 days. / आगंतुक और वाहन की फ़ोटो 30 दिनों तक सुरक्षित रखी जाती हैं।
 </div>
 
+
+<!-- Stage 5: Admin Time Correction & Audit Log (oasis_stage5_admin_audit_v1) -->
+<div id="oasisAdminAuditBox" style="margin:16px 0;padding:14px;border:1.5px solid #cbd5e1;border-radius:12px;background:#ffffff;font-size:18px;overflow-x:auto;">
+  <div style="font-weight:700;margin-bottom:10px;">Admin Time Correction (Audit Logged) / समय सुधार (ऑडिट लॉग)</div>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+    <input type="text" id="oaCorrectVisitId" placeholder="Visit ID / विज़िट ID" style="min-height:48px;padding:8px 12px;font-size:18px;border:1px solid #94a3b8;border-radius:8px;" />
+    <select id="oaCorrectField" style="min-height:48px;padding:8px 12px;font-size:18px;border:1px solid #94a3b8;border-radius:8px;">
+      <option value="entered_at">Entry time / प्रवेश समय</option>
+      <option value="exited_at">Exit time / निकास समय</option>
+    </select>
+    <input type="datetime-local" id="oaCorrectNewTime" style="min-height:48px;padding:8px 12px;font-size:18px;border:1px solid #94a3b8;border-radius:8px;" />
+    <input type="text" id="oaCorrectReason" placeholder="Reason (required) / कारण" style="min-height:48px;padding:8px 12px;font-size:18px;border:1px solid #94a3b8;border-radius:8px;" />
+    <button type="button" id="oaCorrectSaveBtn" style="min-height:48px;padding:8px 16px;font-size:18px;font-weight:700;background:#0f172a;color:#ffffff;border:none;border-radius:8px;cursor:pointer;">Save Correction / सहेजें</button>
+  </div>
+  <table style="width:100%;border-collapse:collapse;font-size:16px;">
+    <thead>
+      <tr style="background:#f1f5f9;">
+        <th style="border:1px solid #e2e8f0;padding:8px;">Visit ID</th>
+        <th style="border:1px solid #e2e8f0;padding:8px;">Who / किसने</th>
+        <th style="border:1px solid #e2e8f0;padding:8px;">When / कब</th>
+        <th style="border:1px solid #e2e8f0;padding:8px;">Field / फ़ील्ड</th>
+        <th style="border:1px solid #e2e8f0;padding:8px;">Old → New</th>
+        <th style="border:1px solid #e2e8f0;padding:8px;">Reason / कारण</th>
+      </tr>
+    </thead>
+    <tbody id="oaAuditTableBody"></tbody>
+  </table>
+</div>
+<script>
+(function() {
+  async function loadTimeAudits() {
+    try {
+      const r = await fetch("/api/admin/time-audits");
+      if (!r.ok) return;
+      const d = await r.json();
+      const rows = Array.isArray(d.audits) ? d.audits : [];
+      const tbody = document.getElementById("oaAuditTableBody");
+      if (!tbody) return;
+      tbody.innerHTML = rows.map(function(a) {
+        return (
+          "<tr>" +
+            "<td style='border:1px solid #e2e8f0;padding:8px;'>" + String(a.visit_id || "") + "</td>" +
+            "<td style='border:1px solid #e2e8f0;padding:8px;'>" + String(a.changed_by || "admin") + "</td>" +
+            "<td style='border:1px solid #e2e8f0;padding:8px;'>" + String(a.created_at || "") + "</td>" +
+            "<td style='border:1px solid #e2e8f0;padding:8px;'>" + String(a.field_changed || "") + "</td>" +
+            "<td style='border:1px solid #e2e8f0;padding:8px;'>" + String(a.old_value || "—") + " → " + String(a.new_value || "") + "</td>" +
+            "<td style='border:1px solid #e2e8f0;padding:8px;'>" + String(a.reason || "") + "</td>" +
+          "</tr>"
+        );
+      }).join("");
+    } catch (_) {}
+  }
+
+  document.addEventListener("click", async function(e) {
+    if (e.target && e.target.id === "oaCorrectSaveBtn") {
+      const visitId = ((document.getElementById("oaCorrectVisitId") || {}).value || "").trim();
+      const field = ((document.getElementById("oaCorrectField") || {}).value || "exited_at");
+      const rawDt = ((document.getElementById("oaCorrectNewTime") || {}).value || "").trim();
+      const reason = ((document.getElementById("oaCorrectReason") || {}).value || "").trim();
+      if (!visitId || !rawDt || !reason) {
+        alert("Please fill Visit ID, New Time, and Reason.");
+        return;
+      }
+      const isoVal = new Date(rawDt).toISOString();
+      const res = await fetch("/api/admin/visits/" + encodeURIComponent(visitId) + "/correct-time", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ field, new_value: isoVal, reason, changed_by: "admin" })
+      });
+      if (res.ok) {
+        document.getElementById("oaCorrectReason").value = "";
+        await loadTimeAudits();
+      }
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", loadTimeAudits);
+})();
+</script>
+
 </body>
 </html>

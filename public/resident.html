@@ -1596,5 +1596,63 @@
 })();
 </script>
 
+
+<!-- Stage 5: Resident Leave Notification Settings (oasis_stage5_leave_prefs_v1) -->
+<div id="oasisLeavePrefsCard" style="margin:14px 0;padding:14px;border:1.5px solid #cbd5e1;border-radius:12px;background:#ffffff;font-size:18px;">
+  <div style="font-weight:700;margin-bottom:8px;">Notify me when visitors leave / आगंतुक जाने पर सूचित करें</div>
+  <label style="display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:10px;">
+    <span>Guests / मेहमान</span>
+    <input type="checkbox" id="oasisPrefGuest" checked style="width:24px;height:24px;" />
+  </label>
+  <label style="display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:10px;">
+    <span>Daily help / दैनिक सहायक</span>
+    <input type="checkbox" id="oasisPrefDailyHelp" checked style="width:24px;height:24px;" />
+  </label>
+  <label style="display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:10px;">
+    <span>Delivery / डिलीवरी</span>
+    <input type="checkbox" id="oasisPrefDelivery" style="width:24px;height:24px;" />
+  </label>
+</div>
+<script>
+(function() {
+  function detectFlat() {
+    const sel = document.querySelector("#flatSelect, #residentFlat, select, input[name='flat_number']");
+    if (sel && sel.value) return String(sel.value).trim().toUpperCase();
+    return localStorage.getItem("oasis_resident_flat") || "A-101";
+  }
+  async function syncLeavePrefs(save) {
+    const flat = detectFlat();
+    const gEl = document.getElementById("oasisPrefGuest");
+    const dEl = document.getElementById("oasisPrefDailyHelp");
+    const delEl = document.getElementById("oasisPrefDelivery");
+    if (!gEl || !dEl || !delEl) return;
+    try {
+      if (save) {
+        await fetch("/api/flats/" + encodeURIComponent(flat) + "/leave-prefs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ guest: gEl.checked, daily_help: dEl.checked, delivery: delEl.checked })
+        });
+      } else {
+        const r = await fetch("/api/flats/" + encodeURIComponent(flat) + "/leave-prefs");
+        if (!r.ok) return;
+        const data = await r.json();
+        if (data && data.prefs) {
+          gEl.checked = Boolean(data.prefs.guest);
+          dEl.checked = Boolean(data.prefs.daily_help);
+          delEl.checked = Boolean(data.prefs.delivery);
+        }
+      }
+    } catch (_) {}
+  }
+  document.addEventListener("change", function(e) {
+    if (e.target && ["oasisPrefGuest", "oasisPrefDailyHelp", "oasisPrefDelivery"].includes(e.target.id)) {
+      syncLeavePrefs(true);
+    }
+  });
+  window.addEventListener("DOMContentLoaded", function() { syncLeavePrefs(false); });
+})();
+</script>
+
 </body>
 </html>
