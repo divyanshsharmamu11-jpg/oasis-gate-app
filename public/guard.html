@@ -1544,5 +1544,108 @@
 })();
 </script>
 
+
+<script>
+(function() {
+  const STATE_KEY = "oasis_guard_full_state_v1";
+  const LOGGED_IN_KEY = "oasis_guard_logged_in_v1";
+
+  function captureGuardState(photoDataUrl) {
+    try {
+      const prevRaw = localStorage.getItem(STATE_KEY);
+      const prev = prevRaw ? JSON.parse(prevRaw) : {};
+      const inputs = {};
+      document.querySelectorAll("input, select, textarea").forEach((el) => {
+        if (!el || el.type === "file" || el.type === "password") return;
+        const k = el.id || el.name;
+        if (k) inputs[k] = el.value;
+      });
+      const state = {
+        screen: (typeof currentScreen !== "undefined" && currentScreen && currentScreen !== "login")
+          ? currentScreen
+          : (prev.screen || "newEntry"),
+        selectedFlat: (typeof selectedFlat !== "undefined" && selectedFlat) ? selectedFlat : prev.selectedFlat,
+        selectedType: (typeof selectedType !== "undefined" && selectedType) ? selectedType : prev.selectedType,
+        inputs,
+        photoDataUrl: photoDataUrl || prev.photoDataUrl || null
+      };
+      localStorage.setItem(STATE_KEY, JSON.stringify(state));
+      localStorage.setItem(LOGGED_IN_KEY, "1");
+    } catch (e) {}
+  }
+
+  function restoreGuardState() {
+    try {
+      const loggedIn = localStorage.getItem(LOGGED_IN_KEY) === "1";
+      const raw = localStorage.getItem(STATE_KEY);
+      if (!loggedIn || !raw) return;
+      const state = JSON.parse(raw);
+
+      if (state.inputs) {
+        Object.keys(state.inputs).forEach((k) => {
+          const el = document.getElementById(k) || document.querySelector("[name="" + k + ""]");
+          if (el && el.type !== "file" && el.type !== "password" && state.inputs[k] != null) {
+            el.value = state.inputs[k];
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        });
+      }
+
+      if (typeof selectedFlat !== "undefined" && state.selectedFlat) {
+        selectedFlat = state.selectedFlat;
+      }
+      if (typeof selectedType !== "undefined" && state.selectedType) {
+        selectedType = state.selectedType;
+      }
+
+      if (state.photoDataUrl) {
+        const preview = document.querySelector("#photoPreview, img[id*="photo" i], img[id*="preview" i]");
+        if (preview && preview.tagName === "IMG") {
+          preview.src = state.photoDataUrl;
+          preview.classList.remove("hidden");
+          preview.style.display = "";
+        }
+      }
+
+      if (typeof showGuardScreen === "function" && state.screen && state.screen !== "login") {
+        showGuardScreen(state.screen);
+      }
+    } catch (e) {}
+  }
+
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    if (!t) return;
+    if (t.closest("#openCamBtn") || t.matches("input[type="file"]") || /camera|snap|photo|capture/i.test(t.innerText || "")) {
+      captureGuardState(null);
+    }
+    const btn = t.closest("button");
+    if (btn && /login|log in|unlock|enter|submit/i.test(btn.innerText || "")) {
+      localStorage.setItem(LOGGED_IN_KEY, "1");
+      captureGuardState(null);
+    }
+  }, true);
+
+  document.addEventListener("change", (e) => {
+    const input = e.target;
+    if (!input || !input.matches("input[type="file"]") || !input.files || !input.files[0]) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      captureGuardState(ev.target && ev.target.result ? ev.target.result : null);
+    };
+    reader.readAsDataURL(input.files[0]);
+  }, true);
+
+  window.addEventListener("pagehide", () => captureGuardState(null));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) captureGuardState(null);
+    else restoreGuardState();
+  });
+  window.addEventListener("DOMContentLoaded", () => setTimeout(restoreGuardState, 100));
+  window.addEventListener("pageshow", () => setTimeout(restoreGuardState, 100));
+})();
+</script>
+
 </body>
 </html>
