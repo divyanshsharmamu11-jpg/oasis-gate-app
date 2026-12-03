@@ -1647,5 +1647,48 @@
 })();
 </script>
 
+
+<script>
+(function() {
+  const STATE_KEY = "oasis_guard_full_state_v1";
+  window.__oasisGetRestoredPhotoFile = function() {
+    try {
+      const raw = localStorage.getItem(STATE_KEY);
+      if (!raw) return null;
+      const st = JSON.parse(raw);
+      if (!st || !st.photoDataUrl || !st.photoDataUrl.startsWith("data:")) return null;
+      const parts = st.photoDataUrl.split(",");
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+      const byteStr = atob(parts[1]);
+      const ab = new ArrayBuffer(byteStr.length);
+      const ia = new Uint8Array(ab);
+      for (let i = 0; i < byteStr.length; i++) ia[i] = byteStr.charCodeAt(i);
+      return new File([ab], "visitor_photo.jpg", { type: mime });
+    } catch (e) {
+      return null;
+    }
+  };
+
+  const origFetch = window.fetch;
+  window.fetch = function(input, init) {
+    try {
+      const url = typeof input === "string" ? input : (input && input.url) || "";
+      if (url.includes("/api/visits") && init && init.body instanceof FormData) {
+        if (!init.body.has("photo")) {
+          const restoredFile = window.__oasisGetRestoredPhotoFile();
+          if (restoredFile) {
+            init.body.append("photo", restoredFile, restoredFile.name);
+          }
+        }
+      }
+    } catch (e) {}
+    return origFetch.apply(this, arguments);
+  };
+
+  // marker: oasis_restored_photo_hook_v1
+})();
+</script>
+
 </body>
 </html>
