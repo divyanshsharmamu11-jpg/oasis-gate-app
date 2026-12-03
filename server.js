@@ -637,6 +637,88 @@ app.post('/api/visits/:id/decision', async (req, res) => {
   }
 });
 
+
+app.post("/api/visits/:id/exit", async (req, res) => {
+  try {
+    const id = req.params.id;
+    const exitedAt = new Date().toISOString();
+    const markedBy = String((req.body && (req.body.guard_id || req.body.exited_marked_by || req.body.guard)) || "guard").trim() || "guard";
+
+    let visit = null;
+    if (!USE_SUPABASE && sqliteDb) {
+      visit = sqliteDb.prepare("SELECT * FROM visits WHERE id = ?").get(id);
+      if (!visit) return res.status(404).json({ error: "Visit not found" });
+      sqliteDb.prepare("UPDATE visits SET inside_status = 'exited', exited_at = ?, exited_marked_by = ? WHERE id = ?")
+        .run(exitedAt, markedBy, id);
+      visit = sqliteDb.prepare("SELECT * FROM visits WHERE id = ?").get(id);
+    } else if (USE_SUPABASE && supabase) {
+      const { data: rows, error: selErr } = await supabase.from("visits").select("*").eq("id", id).limit(1);
+      if (selErr) throw selErr;
+      if (!rows || !rows[0]) return res.status(404).json({ error: "Visit not found" });
+      const { data: updRows, error: updErr } = await supabase
+        .from("visits")
+        .update({ inside_status: "exited", exited_at: exitedAt, exited_marked_by: markedBy })
+        .eq("id", id)
+        .select("*");
+      if (updErr) throw updErr;
+      visit = (updRows && updRows[0]) || Object.assign({}, rows[0], { inside_status: "exited", exited_at: exitedAt, exited_marked_by: markedBy });
+    }
+
+    if (visit) {
+      io.emit("visit_exited", visit);
+      io.emit("visits_changed", visit);
+    }
+    res.json({ ok: true, visit });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/visits/:id/undo-exit", async (req, res) => {
+  try {
+    const id = req.params.id;
+    let visit = null;
+    if (!USE_SUPABASE && sqliteDb) {
+      visit = sqliteDb.prepare("SELECT * FROM visits WHERE id = ?").get(id);
+      if (!visit) return res.status(404).json({ error: "Visit not found" });
+      if (visit.exited_at) {
+        const ageMs = Date.now() - Date.parse(visit.exited_at);
+        if (Number.isFinite(ageMs) && ageMs > 5500) {
+          return res.status(409).json({ error: "Undo window (5s) expired" });
+        }
+      }
+      sqliteDb.prepare("UPDATE visits SET inside_status = 'inside', exited_at = NULL, exited_marked_by = NULL WHERE id = ?").run(id);
+      visit = sqliteDb.prepare("SELECT * FROM visits WHERE id = ?").get(id);
+    } else if (USE_SUPABASE && supabase) {
+      const { data: rows, error: selErr } = await supabase.from("visits").select("*").eq("id", id).limit(1);
+      if (selErr) throw selErr;
+      if (!rows || !rows[0]) return res.status(404).json({ error: "Visit not found" });
+      const cur = rows[0];
+      if (cur.exited_at) {
+        const ageMs = Date.now() - Date.parse(cur.exited_at);
+        if (Number.isFinite(ageMs) && ageMs > 5500) {
+          return res.status(409).json({ error: "Undo window (5s) expired" });
+        }
+      }
+      const { data: updRows, error: updErr } = await supabase
+        .from("visits")
+        .update({ inside_status: "inside", exited_at: null, exited_marked_by: null })
+        .eq("id", id)
+        .select("*");
+      if (updErr) throw updErr;
+      visit = (updRows && updRows[0]) || Object.assign({}, cur, { inside_status: "inside", exited_at: null, exited_marked_by: null });
+    }
+
+    if (visit) {
+      io.emit("visit_exited", visit);
+      io.emit("visits_changed", visit);
+    }
+    res.json({ ok: true, visit });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/resident', (req, res) => res.sendFile(path.join(__dirname, 'public', 'resident.html')));
 app.get('/guard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'guard.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
