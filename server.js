@@ -965,6 +965,57 @@ app.get("/api/admin/time-audits", async (req, res) => {
   }
 });
 
+
+// oasis_ios_push_handler_v1
+const webPushLib = (() => {
+  try { return require("web-push"); } catch (_) { return null; }
+})();
+const VAPID_PUB = process.env.VAPID_PUBLIC_KEY || "";
+const VAPID_PRV = process.env.VAPID_PRIVATE_KEY || "";
+const VAPID_SUB = process.env.VAPID_SUBJECT || "mailto:admin@oasisgate.local";
+if (webPushLib && VAPID_PUB && VAPID_PRV) {
+  try { webPushLib.setVapidDetails(VAPID_SUB, VAPID_PUB, VAPID_PRV); } catch (_) {}
+}
+const oasisPushSubs = global.__oasisPushSubs || [];
+global.__oasisPushSubs = oasisPushSubs;
+
+app.post("/api/push/subscribe", (req, res) => {
+  try {
+    const sub = (req.body && req.body.subscription) || req.body;
+    const flat = String((req.body && (req.body.flat_number || req.body.flat)) || "").trim().toUpperCase();
+    if (!sub || !sub.endpoint) return res.status(400).json({ error: "Invalid subscription" });
+    const idx = oasisPushSubs.findIndex((x) => x.subscription && x.subscription.endpoint === sub.endpoint);
+    const entry = { subscription: sub, flat_number: flat, updated_at: Date.now() };
+    if (idx >= 0) oasisPushSubs[idx] = entry;
+    else oasisPushSubs.push(entry);
+    res.json({ ok: true, count: oasisPushSubs.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+async function notifyFlatPush(visit) {
+  if (!webPushLib || !VAPID_PUB || !VAPID_PRV || !oasisPushSubs.length) return;
+  const targetFlat = String((visit && (visit.flat_number || visit.flat)) || "").trim().toUpperCase();
+  const payload = JSON.stringify({
+    title: "Visitor at Gate" + (targetFlat ? (" · " + targetFlat) : ""),
+    body: (visit.visitor_name || "Visitor") + " (" + (visit.visitor_type || "Guest") + ") is waiting for approval",
+    flat_number: targetFlat,
+    visit_id: visit.id
+  });
+  for (let i = oasisPushSubs.length - 1; i >= 0; i--) {
+    const item = oasisPushSubs[i];
+    if (targetFlat && item.flat_number && item.flat_number !== targetFlat) continue;
+    try {
+      await webPushLib.sendNotification(item.subscription, payload);
+    } catch (err) {
+      if (err && (err.statusCode === 404 || err.statusCode === 410)) {
+        oasisPushSubs.splice(i, 1);
+      }
+    }
+  }
+}
+
 app.get('/resident', (req, res) => res.sendFile(path.join(__dirname, 'public', 'resident.html')));
 app.get('/guard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'guard.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
