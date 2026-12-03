@@ -1483,5 +1483,79 @@
     })();
   </script>
   <script src="/native-alerts.js"></script>
+
+<!-- Stage 3: Resident Entry / Exit / Duration Display (oasis_stage3_resident_exit_v1) -->
+<script>
+(function() {
+  function fmtTime(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function fmtDur(startIso, endIso) {
+    if (!startIso || !endIso) return "";
+    const diffMs = Date.parse(endIso) - Date.parse(startIso);
+    if (!Number.isFinite(diffMs) || diffMs < 0) return "";
+    const mins = Math.max(1, Math.round(diffMs / 60000));
+    if (mins >= 60) {
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return h + "h " + m + "m / " + h + "घं " + m + "मि";
+    }
+    return mins + " min / " + mins + " मि";
+  }
+
+  function buildStayLabel(v) {
+    const inside = String(v.inside_status || "").toLowerCase() === "inside" && !v.exited_at;
+    if (inside) {
+      return "Still inside / अभी अंदर";
+    }
+    const entryStr = fmtTime(v.entered_at || v.responded_at);
+    const exitStr = fmtTime(v.exited_at);
+    if (entryStr && exitStr) {
+      const dur = fmtDur(v.entered_at || v.responded_at, v.exited_at);
+      return "Entered " + entryStr + " • Left " + exitStr + (dur ? " (" + dur + ")" : "");
+    }
+    if (entryStr) {
+      return "Entered " + entryStr + " / प्रवेश " + entryStr;
+    }
+    return "";
+  }
+
+  async function enrichResidentVisits() {
+    try {
+      const res = await fetch("/api/visits");
+      if (!res.ok) return;
+      const data = await res.json();
+      const visits = Array.isArray(data) ? data : (Array.isArray(data.visits) ? data.visits : []);
+      const byId = new Map();
+      visits.forEach(function(v) { if (v && v.id != null) byId.set(String(v.id), v); });
+
+      document.querySelectorAll("[data-visit-id]").forEach(function(el) {
+        const v = byId.get(String(el.getAttribute("data-visit-id")));
+        if (!v) return;
+        const label = buildStayLabel(v);
+        if (!label) return;
+        let badge = el.querySelector(".oasis-stay-summary");
+        if (!badge) {
+          badge = document.createElement("div");
+          badge.className = "oasis-stay-summary";
+          badge.style.cssText = "font-size:16px;font-weight:600;color:#0f172a;margin-top:4px;";
+          el.appendChild(badge);
+        }
+        badge.textContent = label;
+      });
+    } catch (_) {}
+  }
+
+  window.addEventListener("DOMContentLoaded", function() {
+    enrichResidentVisits();
+    setInterval(enrichResidentVisits, 15000);
+  });
+})();
+</script>
+
 </body>
 </html>
