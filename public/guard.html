@@ -2702,5 +2702,175 @@
 })();
 </script>
 
+
+<!-- oasis_history_photo_modal_v1 -->
+<style>
+  .vh-full-card { cursor: pointer; touch-action: manipulation; }
+  .vh-full-card:active { background: #f8fafc; }
+  .vh-tap-hint { margin-top: 8px; font-size: 14px; font-weight: 700; color: #0284c7; }
+  #oasisHistPhotoModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: rgba(15, 23, 42, 0.85);
+    padding: 16px;
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
+  .vhm-sheet {
+    max-width: 520px;
+    margin: 24px auto;
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 16px;
+    box-sizing: border-box;
+  }
+  .vhm-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .vhm-title { font-size: 19px; font-weight: 800; color: #0f172a; }
+  .vhm-close {
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: none;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .vhm-meta { font-size: 15px; color: #334155; line-height: 1.45; margin-bottom: 12px; }
+  .vhm-sec-lbl { font-size: 15px; font-weight: 700; color: #0f172a; margin: 10px 0 6px; }
+  .vhm-img {
+    width: 100%;
+    max-height: 360px;
+    object-fit: contain;
+    background: #f1f5f9;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+  }
+  .vhm-empty {
+    padding: 14px;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 15px;
+  }
+</style>
+
+<div id="oasisHistPhotoModal">
+  <div class="vhm-sheet">
+    <div class="vhm-head">
+      <div class="vhm-title" id="vhmTitle">Visitor Details</div>
+      <button type="button" class="vhm-close" id="vhmCloseBtn">Close</button>
+    </div>
+    <div class="vhm-meta" id="vhmMeta"></div>
+    <div id="vhmPhotosBox"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  function fmtClockFull(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  }
+
+  function openHistoryPhotoModal(visit) {
+    const modal = document.getElementById("oasisHistPhotoModal");
+    const titleEl = document.getElementById("vhmTitle");
+    const metaEl = document.getElementById("vhmMeta");
+    const photosEl = document.getElementById("vhmPhotosBox");
+    if (!modal || !visit) return;
+
+    if (titleEl) titleEl.textContent = visit.visitor_name || "Visitor Details";
+
+    const rows = [];
+    if (visit.flat_number) rows.push("Flat: <strong>" + String(visit.flat_number) + "</strong>");
+    if (visit.visitor_type) rows.push("Type: " + String(visit.visitor_type));
+    if (visit.phone) rows.push("Phone: " + String(visit.phone));
+    if (visit.status) rows.push("Status: <strong>" + String(visit.status) + "</strong>");
+    if (visit.vehicle_number) {
+      rows.push("Vehicle: <strong>" + String(visit.vehicle_number) + "</strong>" + (visit.vehicle_type ? (" (" + visit.vehicle_type + ")") : ""));
+    }
+    if (visit.entered_at || visit.responded_at || visit.created_at) {
+      rows.push("Entered: " + fmtClockFull(visit.entered_at || visit.responded_at || visit.created_at));
+    }
+    if (visit.exited_at) {
+      rows.push("Exited: " + fmtClockFull(visit.exited_at));
+    }
+    if (metaEl) metaEl.innerHTML = rows.map(function(r) { return "<div>" + r + "</div>"; }).join("");
+
+    const visitorPhoto = visit.photo_url || visit.visitor_photo_url || "";
+    const vehiclePhoto = visit.vehicle_photo_url || visit.vehicle_photo_data || "";
+
+    let photosHtml = "";
+    photosHtml += "<div class='vhm-sec-lbl'>Visitor Photo</div>";
+    photosHtml += visitorPhoto
+      ? "<img class='vhm-img' src='" + String(visitorPhoto).replace(/"/g, "&quot;") + "' alt='Visitor Photo' />"
+      : "<div class='vhm-empty'>No visitor photo captured</div>";
+
+    photosHtml += "<div class='vhm-sec-lbl'>Vehicle Photo</div>";
+    photosHtml += vehiclePhoto
+      ? "<img class='vhm-img' src='" + String(vehiclePhoto).replace(/"/g, "&quot;") + "' alt='Vehicle Photo' />"
+      : "<div class='vhm-empty'>No vehicle photo captured</div>";
+
+    if (photosEl) photosEl.innerHTML = photosHtml;
+    modal.style.display = "block";
+  }
+
+  function attachTapHints() {
+    const historyRoot = document.getElementById("screenHistory") || document.getElementById("historyList");
+    if (!historyRoot) return;
+    historyRoot.querySelectorAll(".vh-full-card, .card, .visit-card, .history-item").forEach(function(card) {
+      if (card.dataset.vhTapHintAdded === "1") return;
+      const vid = card.getAttribute("data-visit-id") || card.dataset.visitId;
+      if (!vid) return;
+      card.dataset.vhTapHintAdded = "1";
+      const hint = document.createElement("div");
+      hint.className = "vh-tap-hint";
+      hint.textContent = "Tap to view visitor & vehicle photos";
+      card.appendChild(hint);
+    });
+  }
+
+  document.addEventListener("click", function(e) {
+    const t = e.target;
+    if (!t) return;
+
+    const modal = document.getElementById("oasisHistPhotoModal");
+    if (t.id === "vhmCloseBtn" || t === modal) {
+      if (modal) modal.style.display = "none";
+      return;
+    }
+
+    const historyRoot = document.getElementById("screenHistory") || document.getElementById("historyList");
+    if (!historyRoot || !historyRoot.contains(t)) return;
+
+    const card = t.closest(".vh-full-card, .card, .visit-card, .history-item, [data-visit-id]");
+    if (!card) return;
+    const vid = card.getAttribute("data-visit-id") || card.dataset.visitId;
+    if (!vid) return;
+
+    const visit = (window.__oasisLatestVisits || []).find(function(x) { return String(x.id) === String(vid); });
+    if (visit) {
+      e.preventDefault();
+      e.stopPropagation();
+      openHistoryPhotoModal(visit);
+    }
+  }, true);
+
+  setInterval(attachTapHints, 1200);
+})();
+</script>
+
 </body>
 </html>
