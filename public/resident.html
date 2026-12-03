@@ -1654,5 +1654,43 @@
 })();
 </script>
 
+
+<!-- oasis_ios_pwa_push_sync_v1 -->
+<script>
+(function() {
+  async function syncIosPwaSubscription() {
+    try {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+      if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub && typeof subscribePush === "function") {
+        await subscribePush();
+        return;
+      }
+      if (sub) {
+        const flat = (document.querySelector("#flatSelect, #residentFlat, select, input[name='flat_number']") || {}).value
+          || localStorage.getItem("oasis_resident_flat") || "";
+        const endpoints = ["/api/push/subscribe", "/api/subscribe", "/api/webpush/subscribe"];
+        for (const ep of endpoints) {
+          try {
+            const r = await fetch(ep, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ subscription: sub, flat_number: flat, platform: "ios-pwa" })
+            });
+            if (r.ok) break;
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+  }
+  window.addEventListener("load", function() { setTimeout(syncIosPwaSubscription, 1200); });
+  document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState === "visible") syncIosPwaSubscription();
+  });
+})();
+</script>
+
 </body>
 </html>
