@@ -1690,5 +1690,423 @@
 })();
 </script>
 
+
+<!-- Stage 2: Inside Now Panel, Shift Banner & Undo Snackbar (oasis_stage2_inside_now_v1) -->
+<style>
+  #oasisInsidePanel {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    margin: 12px 0 18px;
+    padding: 14px;
+    border-radius: 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    font-size: 18px;
+    overflow-x: hidden;
+  }
+  #oasisInsidePanel .oi-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  #oasisInsidePanel .oi-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  #oasisInsidePanel .oi-count-badge {
+    background: #dbeafe;
+    color: #1e40af;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  #oasisInsidePanel .oi-search {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 10px 12px;
+    font-size: 18px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    background: #f8fafc;
+    color: #0f172a;
+  }
+  #oasisInsidePanel .oi-shift-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #fef9c3;
+    border: 1px solid #facc15;
+    margin-bottom: 12px;
+    font-size: 16px;
+    color: #713f12;
+  }
+  #oasisInsidePanel .oi-shift-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 16px;
+    font-weight: 700;
+    border: none;
+    border-radius: 8px;
+    background: #0f172a;
+    color: #ffffff;
+    cursor: pointer;
+  }
+  .oi-card {
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 12px;
+    background: #ffffff;
+    box-sizing: border-box;
+    width: 100%;
+  }
+  .oi-card-top {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .oi-thumb {
+    width: 56px;
+    height: 56px;
+    border-radius: 10px;
+    object-fit: cover;
+    background: #f1f5f9;
+    flex-shrink: 0;
+  }
+  .oi-meta {
+    min-width: 0;
+    flex: 1;
+  }
+  .oi-name {
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f172a;
+    word-break: break-word;
+  }
+  .oi-sub {
+    font-size: 16px;
+    color: #334155;
+    margin-top: 2px;
+    word-break: break-word;
+  }
+  .oi-timer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #0f172a;
+  }
+  .oi-chip-amber {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .oi-chip-red {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #ef4444;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .oi-left-btn {
+    margin-top: 12px;
+    width: 100%;
+    min-height: 56px;
+    border: none;
+    border-radius: 12px;
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .oi-left-btn:active {
+    background: #991b1b;
+  }
+  #oasisUndoSnackbar {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 76px;
+    z-index: 9999;
+    background: #0f172a;
+    color: #ffffff;
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 18px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+  }
+  #oasisUndoSnackbar button {
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: none;
+    background: #facc15;
+    color: #0f172a;
+    font-size: 18px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+</style>
+
+<div id="oasisInsidePanel" aria-label="Inside now / अभी अंदर">
+  <div class="oi-header">
+    <div class="oi-title">Inside now / अभी अंदर</div>
+    <span class="oi-count-badge" id="oasisInsideCount">0</span>
+  </div>
+  <div class="oi-shift-bar">
+    <span id="oasisShiftSummary">Shift check: 0 Still inside / अभी भी अंदर</span>
+    <button type="button" class="oi-shift-btn" id="oasisShiftReviewBtn">Review list / सूची देखें</button>
+  </div>
+  <input
+    type="search"
+    id="oasisInsideSearch"
+    class="oi-search"
+    placeholder="Search name, flat, vehicle / नाम, फ़्लैट या वाहन खोजें"
+  />
+  <div id="oasisInsideList"></div>
+</div>
+
+<div id="oasisUndoSnackbar" role="status" aria-live="polite">
+  <span id="oasisUndoText">Visitor marked left / आगंतुक गए</span>
+  <button type="button" id="oasisUndoBtn">Undo / पूर्ववत</button>
+</div>
+
+<script>
+(function() {
+  let insideVisitsCache = [];
+  let undoTimer = null;
+  let lastExitedVisitId = null;
+
+  function placePanel() {
+    const panel = document.getElementById("oasisInsidePanel");
+    const home = document.getElementById("screenHome") || document.getElementById("guardMain") || document.body;
+    if (panel && home && panel.parentElement !== home) {
+      home.insertBefore(panel, home.firstChild);
+    }
+
+    const nav = document.getElementById("guardBottomNav");
+    if (nav && !document.getElementById("oasisNavInsideBtn")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "oasisNavInsideBtn";
+      btn.className = nav.firstElementChild ? nav.firstElementChild.className : "";
+      btn.innerHTML = "<span>Inside / अंदर</span>";
+      btn.addEventListener("click", function() {
+        if (typeof showGuardScreen === "function") showGuardScreen("home");
+        fetchInsideVisits();
+        if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      nav.appendChild(btn);
+    }
+  }
+
+  function formatDuration(ms) {
+    const totalMins = Math.max(0, Math.floor(ms / 60000));
+    const hrs = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    if (hrs > 0) return hrs + "h " + mins + "m / " + hrs + "घं " + mins + "मि";
+    return mins + "m / " + mins + "मि";
+  }
+
+  function formatTimeShort(isoStr) {
+    if (!isoStr) return "—";
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return isoStr;
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, function(c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[c];
+    });
+  }
+
+  function renderInsideVisits() {
+    const listEl = document.getElementById("oasisInsideList");
+    const countEl = document.getElementById("oasisInsideCount");
+    const shiftEl = document.getElementById("oasisShiftSummary");
+    const searchInput = document.getElementById("oasisInsideSearch");
+    if (!listEl) return;
+
+    const q = (searchInput && searchInput.value ? searchInput.value : "").trim().toLowerCase();
+    const filtered = insideVisitsCache.filter(function(v) {
+      if (!q) return true;
+      const hay = [v.visitor_name, v.flat_number, v.vehicle_number, v.visitor_type]
+        .filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (countEl) countEl.textContent = String(insideVisitsCache.length);
+    if (shiftEl) {
+      shiftEl.textContent = "Shift check: " + insideVisitsCache.length + " Still inside / अभी भी अंदर";
+    }
+
+    if (!filtered.length) {
+      listEl.innerHTML = "<div class='oi-sub'>No visitors currently inside / अभी कोई आगंतुक अंदर नहीं है</div>";
+      return;
+    }
+
+    const now = Date.now();
+    listEl.innerHTML = filtered.map(function(v) {
+      const entryTs = v.entered_at ? Date.parse(v.entered_at) : (v.responded_at ? Date.parse(v.responded_at) : Date.parse(v.created_at));
+      const elapsedMs = Number.isFinite(entryTs) ? Math.max(0, now - entryTs) : 0;
+      const elapsedHrs = elapsedMs / 3600000;
+      let stayChip = "";
+      if (elapsedHrs > 12) {
+        stayChip = "<span class='oi-chip-red'>12h+ Stay / 12घं+</span>";
+      } else if (elapsedHrs > 4) {
+        stayChip = "<span class='oi-chip-amber'>Long stay / लंबा ठहराव</span>";
+      }
+
+      const thumb = v.photo_url
+        ? "<img class='oi-thumb' src='" + escapeHtml(v.photo_url) + "' alt='photo' />"
+        : "<div class='oi-thumb'></div>";
+      const vehLine = v.vehicle_number
+        ? " • Vehicle / वाहन: " + escapeHtml(v.vehicle_number)
+        : "";
+
+      return (
+        "<div class='oi-card' data-visit-id='" + escapeHtml(v.id) + "'>" +
+          "<div class='oi-card-top'>" +
+            thumb +
+            "<div class='oi-meta'>" +
+              "<div class='oi-name'>" + escapeHtml(v.visitor_name || "Visitor") + "</div>" +
+              "<div class='oi-sub'>Flat / फ़्लैट: <strong>" + escapeHtml(v.flat_number || "") + "</strong> • " + escapeHtml(v.visitor_type || "Guest") + vehLine + "</div>" +
+              "<div class='oi-sub'>Entered / प्रवेश: " + escapeHtml(formatTimeShort(v.entered_at || v.responded_at || v.created_at)) + "</div>" +
+            "</div>" +
+          "</div>" +
+          "<div class='oi-timer-row'>" +
+            "<span>Inside for / अंदर: " + escapeHtml(formatDuration(elapsedMs)) + "</span>" +
+            stayChip +
+          "</div>" +
+          "<button type='button' class='oi-left-btn' onclick='window.__oasisMarkVisitorLeft('" + escapeHtml(String(v.id)) + "')'>" +
+            "Visitor Left / आगंतुक गए" +
+          "</button>" +
+        "</div>"
+      );
+    }).join("");
+  }
+
+  async function fetchInsideVisits() {
+    try {
+      const res = await fetch("/api/visits");
+      if (!res.ok) return;
+      const data = await res.json();
+      const rows = Array.isArray(data) ? data : (Array.isArray(data.visits) ? data.visits : []);
+      insideVisitsCache = rows.filter(function(v) {
+        const st = String(v.status || "").toLowerCase();
+        const isAllowed = st === "allowed" || st === "approved";
+        const ins = String(v.inside_status || "").toLowerCase();
+        return isAllowed && ins === "inside" && !v.exited_at;
+      });
+      renderInsideVisits();
+    } catch (_) {}
+  }
+
+  function showUndoBar(visitId, visitorName) {
+    lastExitedVisitId = visitId;
+    const bar = document.getElementById("oasisUndoSnackbar");
+    const txt = document.getElementById("oasisUndoText");
+    if (!bar) return;
+    if (txt) txt.textContent = (visitorName || "Visitor") + " left / गए";
+    bar.style.display = "flex";
+    if (undoTimer) clearTimeout(undoTimer);
+    undoTimer = setTimeout(function() {
+      bar.style.display = "none";
+      lastExitedVisitId = null;
+    }, 5000);
+  }
+
+  window.__oasisMarkVisitorLeft = async function(visitId) {
+    const found = insideVisitsCache.find(function(v) { return String(v.id) === String(visitId); });
+    const vName = found ? found.visitor_name : "Visitor";
+    insideVisitsCache = insideVisitsCache.filter(function(v) { return String(v.id) !== String(visitId); });
+    renderInsideVisits();
+    showUndoBar(visitId, vName);
+    try {
+      await fetch("/api/visits/" + encodeURIComponent(visitId) + "/exit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ guard_id: "guard" })
+      });
+      setTimeout(fetchInsideVisits, 250);
+    } catch (_) {}
+  };
+
+  document.addEventListener("click", async function(e) {
+    if (e.target && e.target.id === "oasisUndoBtn" && lastExitedVisitId) {
+      const idToUndo = lastExitedVisitId;
+      if (undoTimer) clearTimeout(undoTimer);
+      const bar = document.getElementById("oasisUndoSnackbar");
+      if (bar) bar.style.display = "none";
+      lastExitedVisitId = null;
+      try {
+        await fetch("/api/visits/" + encodeURIComponent(idToUndo) + "/undo-exit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" }
+        });
+        await fetchInsideVisits();
+      } catch (_) {}
+    }
+    if (e.target && e.target.id === "oasisShiftReviewBtn") {
+      await fetchInsideVisits();
+      const panel = document.getElementById("oasisInsidePanel");
+      if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+
+  document.addEventListener("input", function(e) {
+    if (e.target && e.target.id === "oasisInsideSearch") renderInsideVisits();
+  });
+
+  if (typeof io === "function") {
+    try {
+      const sock = io();
+      sock.on("visit_exited", fetchInsideVisits);
+      sock.on("visit_decided", fetchInsideVisits);
+      sock.on("visits_changed", fetchInsideVisits);
+    } catch (_) {}
+  }
+
+  window.addEventListener("DOMContentLoaded", function() {
+    placePanel();
+    fetchInsideVisits();
+    setInterval(renderInsideVisits, 30000);
+    setInterval(fetchInsideVisits, 15000);
+  });
+})();
+</script>
+
 </body>
 </html>
