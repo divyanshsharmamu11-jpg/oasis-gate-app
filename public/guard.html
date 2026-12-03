@@ -2234,5 +2234,115 @@
 })();
 </script>
 
+
+<!-- oasis_inside_fix_v2 -->
+<script>
+(function() {
+  function isVisitInside(v) {
+    if (!v) return false;
+    if (v.exited_at) return false;
+    const st = String(v.status || "").toLowerCase();
+    const ins = String(v.inside_status || "").toLowerCase();
+    if (ins === "exited" || ins === "not_entered") return false;
+    if (ins === "inside") return true;
+    return (st === "allowed" || st === "approved");
+  }
+
+  function ensureInsidePanelVisible() {
+    const panel = document.getElementById("oasisInsidePanel");
+    if (!panel) return;
+    const login = document.getElementById("screenLogin");
+    const loggedIn = localStorage.getItem("oasis_guard_pin_unlocked_v1") === "1" || (login && login.classList.contains("hidden"));
+    const main = document.getElementById("guardMain") || document.getElementById("screenHome") || document.body;
+    if (loggedIn && main && panel.parentElement !== main) {
+      main.insertBefore(panel, main.firstChild);
+    }
+    panel.style.display = loggedIn ? "block" : "none";
+  }
+
+  async function syncInsideNow() {
+    ensureInsidePanelVisible();
+    try {
+      const res = await fetch("/api/visits");
+      if (!res.ok) return;
+      const payload = await res.json();
+      const list = Array.isArray(payload)
+        ? payload
+        : (Array.isArray(payload.visits) ? payload.visits : (Array.isArray(payload.data) ? payload.data : []));
+      const insideRows = list.filter(isVisitInside);
+
+      const countEl = document.getElementById("oiCountTxt");
+      const shiftEl = document.getElementById("oiShiftTxt");
+      if (countEl) countEl.textContent = String(insideRows.length);
+      if (shiftEl) shiftEl.textContent = "Shift check: " + insideRows.length + " Still inside";
+
+      const box = document.getElementById("oiListBox");
+      if (!box) return;
+
+      const q = ((document.getElementById("oiSearchInput") || {}).value || "").trim().toLowerCase();
+      const filtered = insideRows.filter(function(v) {
+        if (!q) return true;
+        return [v.visitor_name, v.flat_number, v.vehicle_number, v.visitor_type]
+          .filter(Boolean).join(" ").toLowerCase().includes(q);
+      });
+
+      if (!filtered.length) {
+        box.innerHTML = "<div class='oi-sub'>No visitors currently inside</div>";
+        return;
+      }
+
+      const now = Date.now();
+      box.innerHTML = filtered.map(function(v) {
+        const startRaw = v.entered_at || v.responded_at || v.created_at;
+        const startMs = startRaw ? Date.parse(startRaw) : NaN;
+        const elapsedMs = Number.isFinite(startMs) ? Math.max(0, now - startMs) : 0;
+        const mins = Math.floor(elapsedMs / 60000);
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        const durText = h > 0 ? (h + "h " + m + "m") : (m + "m");
+        const hrs = elapsedMs / 3600000;
+        let chip = "";
+        if (hrs > 12) chip = "<span class='oi-chip-red'>12h+ stay</span>";
+        else if (hrs > 4) chip = "<span class='oi-chip-amber'>Long stay</span>";
+
+        const timeStr = Number.isFinite(startMs)
+          ? new Date(startMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : "—";
+        const vehText = v.vehicle_number ? (" • Vehicle: " + String(v.vehicle_number)) : "";
+        const thumb = v.photo_url
+          ? "<img class='oi-thumb' src='" + String(v.photo_url).replace(/"/g, "&quot;") + "' alt='Visitor' />"
+          : "<div class='oi-thumb'></div>";
+
+        return (
+          "<div class='oi-card'>" +
+            "<div class='oi-top'>" +
+              thumb +
+              "<div style='min-width:0;flex:1;'>" +
+                "<div class='oi-name'>" + String(v.visitor_name || "Visitor") + "</div>" +
+                "<div class='oi-sub'>Flat: <strong>" + String(v.flat_number || "") + "</strong> • " + String(v.visitor_type || "Guest") + vehText + "</div>" +
+                "<div class='oi-sub'>Entered: " + timeStr + "</div>" +
+              "</div>" +
+            "</div>" +
+            "<div class='oi-timer'>" +
+              "<span>Inside for: " + durText + "</span>" +
+              chip +
+            "</div>" +
+            "<button type='button' class='oi-left-btn' data-exit-visit-id='" + String(v.id).replace(/"/g, "&quot;") + "'>" +
+              "Visitor Left" +
+            "</button>" +
+          "</div>"
+        );
+      }).join("");
+    } catch (_) {}
+  }
+
+  window.addEventListener("DOMContentLoaded", function() {
+    syncInsideNow();
+    setInterval(syncInsideNow, 5000);
+  });
+  setTimeout(syncInsideNow, 400);
+})();
+</script>
+
 </body>
 </html>

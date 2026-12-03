@@ -31,6 +31,28 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage, limits: { fileSize: 8 * 1024 * 1024 } });
 
+
+// oasis_inside_status_normalize_v1
+app.use((req, res, next) => {
+  if (req.method === "GET" && req.path === "/api/visits") {
+    const origJson = res.json.bind(res);
+    res.json = (body) => {
+      const fixRow = (v) => {
+        if (!v || typeof v !== "object") return v;
+        const st = String(v.status || "").toLowerCase();
+        if ((st === "allowed" || st === "approved") && !v.exited_at && !v.inside_status) {
+          return Object.assign({}, v, { inside_status: "inside", entered_at: v.entered_at || v.responded_at || v.created_at });
+        }
+        return v;
+      };
+      if (Array.isArray(body)) return origJson(body.map(fixRow));
+      if (body && Array.isArray(body.visits)) return origJson(Object.assign({}, body, { visits: body.visits.map(fixRow) }));
+      return origJson(body);
+    };
+  }
+  next();
+});
+
 app.use(express.json({ limit: '8mb' }));
 app.use(express.urlencoded({ extended: true, limit: '8mb' }));
 app.use('/uploads', express.static(uploadDir));
