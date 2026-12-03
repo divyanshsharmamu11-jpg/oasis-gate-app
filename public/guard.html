@@ -1545,152 +1545,6 @@
 </script>
 
 
-<script>
-(function() {
-  const STATE_KEY = "oasis_guard_full_state_v1";
-  const LOGGED_IN_KEY = "oasis_guard_logged_in_v1";
-
-  function captureGuardState(photoDataUrl) {
-    try {
-      const prevRaw = localStorage.getItem(STATE_KEY);
-      const prev = prevRaw ? JSON.parse(prevRaw) : {};
-      const inputs = {};
-      document.querySelectorAll("input, select, textarea").forEach((el) => {
-        if (!el || el.type === "file" || el.type === "password") return;
-        const k = el.id || el.name;
-        if (k) inputs[k] = el.value;
-      });
-      const state = {
-        screen: (typeof currentScreen !== "undefined" && currentScreen && currentScreen !== "login")
-          ? currentScreen
-          : (prev.screen || "newEntry"),
-        selectedFlat: (typeof selectedFlat !== "undefined" && selectedFlat) ? selectedFlat : prev.selectedFlat,
-        selectedType: (typeof selectedType !== "undefined" && selectedType) ? selectedType : prev.selectedType,
-        inputs,
-        photoDataUrl: photoDataUrl || prev.photoDataUrl || null
-      };
-      localStorage.setItem(STATE_KEY, JSON.stringify(state));
-      localStorage.setItem(LOGGED_IN_KEY, "1");
-    } catch (e) {}
-  }
-
-  function restoreGuardState() {
-    try {
-      const loggedIn = localStorage.getItem(LOGGED_IN_KEY) === "1";
-      const raw = localStorage.getItem(STATE_KEY);
-      if (!loggedIn || !raw) return;
-      const state = JSON.parse(raw);
-
-      if (state.inputs) {
-        Object.keys(state.inputs).forEach((k) => {
-          const el = document.getElementById(k) || document.querySelector("[name="" + k + ""]");
-          if (el && el.type !== "file" && el.type !== "password" && state.inputs[k] != null) {
-            el.value = state.inputs[k];
-            el.dispatchEvent(new Event("input", { bubbles: true }));
-            el.dispatchEvent(new Event("change", { bubbles: true }));
-          }
-        });
-      }
-
-      if (typeof selectedFlat !== "undefined" && state.selectedFlat) {
-        selectedFlat = state.selectedFlat;
-      }
-      if (typeof selectedType !== "undefined" && state.selectedType) {
-        selectedType = state.selectedType;
-      }
-
-      if (state.photoDataUrl) {
-        const preview = document.querySelector("#photoPreview, img[id*="photo" i], img[id*="preview" i]");
-        if (preview && preview.tagName === "IMG") {
-          preview.src = state.photoDataUrl;
-          preview.classList.remove("hidden");
-          preview.style.display = "";
-        }
-      }
-
-      if (typeof showGuardScreen === "function" && state.screen && state.screen !== "login") {
-        showGuardScreen(state.screen);
-      }
-    } catch (e) {}
-  }
-
-  document.addEventListener("click", (e) => {
-    const t = e.target;
-    if (!t) return;
-    if (t.closest("#openCamBtn") || t.matches("input[type="file"]") || /camera|snap|photo|capture/i.test(t.innerText || "")) {
-      captureGuardState(null);
-    }
-    const btn = t.closest("button");
-    if (btn && /login|log in|unlock|enter|submit/i.test(btn.innerText || "")) {
-      localStorage.setItem(LOGGED_IN_KEY, "1");
-      captureGuardState(null);
-    }
-  }, true);
-
-  document.addEventListener("change", (e) => {
-    const input = e.target;
-    if (!input || !input.matches("input[type="file"]") || !input.files || !input.files[0]) return;
-    const reader = new FileReader();
-    reader.onload = function(ev) {
-      captureGuardState(ev.target && ev.target.result ? ev.target.result : null);
-    };
-    reader.readAsDataURL(input.files[0]);
-  }, true);
-
-  window.addEventListener("pagehide", () => captureGuardState(null));
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) captureGuardState(null);
-    else restoreGuardState();
-  });
-  window.addEventListener("DOMContentLoaded", () => setTimeout(restoreGuardState, 100));
-  window.addEventListener("pageshow", () => setTimeout(restoreGuardState, 100));
-})();
-</script>
-
-
-<script>
-(function() {
-  const STATE_KEY = "oasis_guard_full_state_v1";
-  window.__oasisGetRestoredPhotoFile = function() {
-    try {
-      const raw = localStorage.getItem(STATE_KEY);
-      if (!raw) return null;
-      const st = JSON.parse(raw);
-      if (!st || !st.photoDataUrl || !st.photoDataUrl.startsWith("data:")) return null;
-      const parts = st.photoDataUrl.split(",");
-      const mimeMatch = parts[0].match(/:(.*?);/);
-      const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
-      const byteStr = atob(parts[1]);
-      const ab = new ArrayBuffer(byteStr.length);
-      const ia = new Uint8Array(ab);
-      for (let i = 0; i < byteStr.length; i++) ia[i] = byteStr.charCodeAt(i);
-      return new File([ab], "visitor_photo.jpg", { type: mime });
-    } catch (e) {
-      return null;
-    }
-  };
-
-  const origFetch = window.fetch;
-  window.fetch = function(input, init) {
-    try {
-      const url = typeof input === "string" ? input : (input && input.url) || "";
-      if (url.includes("/api/visits") && init && init.body instanceof FormData) {
-        if (!init.body.has("photo")) {
-          const restoredFile = window.__oasisGetRestoredPhotoFile();
-          if (restoredFile) {
-            init.body.append("photo", restoredFile, restoredFile.name);
-          }
-        }
-      }
-    } catch (e) {}
-    return origFetch.apply(this, arguments);
-  };
-
-  // marker: oasis_restored_photo_hook_v1
-})();
-</script>
-
-
 <!-- Stage 2: Inside Now Panel, Shift Banner & Undo Snackbar (oasis_stage2_inside_now_v1) -->
 <style>
   #oasisInsidePanel {
@@ -1879,576 +1733,462 @@
   }
 </style>
 
-<div id="oasisInsidePanel" aria-label="Inside now / अभी अंदर">
+
+<!-- Clean Guard Fix: No extra nav button, working Visitor Left, PIN bypass after camera, EN/HI toggle (oasis_guard_clean_v1) -->
+<style>
+  #oasisNavInsideBtn { display: none !important; }
+  #oasisInsidePanel {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    margin: 12px 0 18px;
+    padding: 14px;
+    border-radius: 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    font-size: 18px;
+    overflow-x: hidden;
+  }
+  .oi-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .oi-title { font-size: 18px; font-weight: 700; color: #0f172a; }
+  .oi-count { background: #dbeafe; color: #1e40af; font-size: 16px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+  .oi-search { width: 100%; box-sizing: border-box; min-height: 48px; padding: 10px 12px; font-size: 18px; border: 1.5px solid #cbd5e1; border-radius: 10px; margin-bottom: 10px; }
+  .oi-shift { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #fef9c3; border: 1px solid #facc15; margin-bottom: 12px; font-size: 16px; color: #713f12; }
+  .oi-shift-btn { min-height: 44px; padding: 8px 14px; font-size: 16px; font-weight: 700; border: none; border-radius: 8px; background: #0f172a; color: #ffffff; cursor: pointer; }
+  .oi-card { border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 12px; margin-bottom: 12px; background: #ffffff; box-sizing: border-box; width: 100%; }
+  .oi-top { display: flex; gap: 12px; align-items: flex-start; }
+  .oi-thumb { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: #f1f5f9; flex-shrink: 0; }
+  .oi-name { font-size: 18px; font-weight: 700; color: #0f172a; }
+  .oi-sub { font-size: 16px; color: #334155; margin-top: 2px; }
+  .oi-timer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 16px; font-weight: 600; }
+  .oi-chip-amber { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; padding: 3px 10px; border-radius: 999px; font-size: 15px; font-weight: 700; }
+  .oi-chip-red { background: #fee2e2; color: #991b1b; border: 1px solid #ef4444; padding: 3px 10px; border-radius: 999px; font-size: 15px; font-weight: 700; }
+  .oi-left-btn { margin-top: 12px; width: 100%; min-height: 56px; border: none; border-radius: 12px; background: #dc2626; color: #ffffff; font-size: 18px; font-weight: 700; cursor: pointer; }
+  #oasisUndoBar { position: fixed; left: 12px; right: 12px; bottom: 72px; z-index: 9999; background: #0f172a; color: #ffffff; border-radius: 12px; padding: 14px 16px; display: none; align-items: center; justify-content: space-between; gap: 12px; font-size: 18px; }
+  #oasisUndoBar button { min-height: 44px; padding: 8px 16px; border-radius: 8px; border: none; background: #facc15; color: #0f172a; font-size: 18px; font-weight: 800; cursor: pointer; }
+  #oasisVehBox { margin: 12px 0; padding: 12px; border: 1.5px solid #cbd5e1; border-radius: 12px; background: #f8fafc; font-size: 18px; }
+  #oasisVehToggle { width: 100%; min-height: 52px; border-radius: 10px; border: 1.5px dashed #0284c7; background: #e0f2fe; color: #0c4a6e; font-size: 18px; font-weight: 700; cursor: pointer; }
+  #oasisVehFields { display: none; margin-top: 12px; }
+  .ov-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+  .ov-btn { min-height: 50px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; color: #0f172a; font-size: 18px; font-weight: 700; cursor: pointer; }
+  .ov-btn.is-selected { background: #0f172a; color: #fff; border-color: #0f172a; }
+  #oasisVehNum { width: 100%; box-sizing: border-box; min-height: 50px; padding: 10px 12px; font-size: 18px; font-weight: 700; border: 1.5px solid #94a3b8; border-radius: 10px; text-transform: uppercase; }
+  #oasisVehWarn { display: none; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: 16px; font-weight: 600; }
+  #oasisVehSuggest { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .ov-sug { min-height: 48px; text-align: left; padding: 8px 12px; border-radius: 8px; border: 1px solid #93c5fd; background: #eff6ff; color: #1e3a8a; font-size: 16px; font-weight: 700; cursor: pointer; }
+  #oasisVehPhotoBtn { margin-top: 10px; width: 100%; min-height: 52px; border-radius: 10px; border: 1.5px solid #0f172a; background: #fff; color: #0f172a; font-size: 18px; font-weight: 700; cursor: pointer; }
+  #oasisVehPhotoPrev { display: none; margin-top: 8px; width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; }
+</style>
+
+<div id="oasisInsidePanel">
   <div class="oi-header">
-    <div class="oi-title">Inside now / अभी अंदर</div>
-    <span class="oi-count-badge" id="oasisInsideCount">0</span>
+    <div class="oi-title" id="oiTitleTxt">Inside now</div>
+    <span class="oi-count" id="oiCountTxt">0</span>
   </div>
-  <div class="oi-shift-bar">
-    <span id="oasisShiftSummary">Shift check: 0 Still inside / अभी भी अंदर</span>
-    <button type="button" class="oi-shift-btn" id="oasisShiftReviewBtn">Review list / सूची देखें</button>
+  <div class="oi-shift">
+    <span id="oiShiftTxt">Shift check: 0 Still inside</span>
+    <button type="button" class="oi-shift-btn" id="oiReviewBtn">Review list</button>
   </div>
-  <input
-    type="search"
-    id="oasisInsideSearch"
-    class="oi-search"
-    placeholder="Search name, flat, vehicle / नाम, फ़्लैट या वाहन खोजें"
-  />
-  <div id="oasisInsideList"></div>
+  <input type="search" id="oiSearchInput" class="oi-search" placeholder="Search name, flat, vehicle" />
+  <div id="oiListBox"></div>
 </div>
 
-<div id="oasisUndoSnackbar" role="status" aria-live="polite">
-  <span id="oasisUndoText">Visitor marked left / आगंतुक गए</span>
-  <button type="button" id="oasisUndoBtn">Undo / पूर्ववत</button>
+<div id="oasisUndoBar">
+  <span id="oiUndoMsg">Visitor left</span>
+  <button type="button" id="oiUndoBtn">Undo</button>
+</div>
+
+<div id="oasisVehBox">
+  <button type="button" id="oasisVehToggle">+ Add vehicle (optional)</button>
+  <div id="oasisVehFields">
+    <div class="ov-grid">
+      <button type="button" class="ov-btn" data-vtype="bike">Bike</button>
+      <button type="button" class="ov-btn" data-vtype="car">Car</button>
+      <button type="button" class="ov-btn" data-vtype="auto">Auto</button>
+      <button type="button" class="ov-btn" data-vtype="other">Other</button>
+    </div>
+    <input type="text" id="oasisVehNum" placeholder="e.g. RJ20CD5678 or 22BH1234AA" autocomplete="off" />
+    <div id="oasisVehWarn">Please check the number</div>
+    <div id="oasisVehSuggest"></div>
+    <input type="file" id="oasisVehPhotoIn" accept="image/*" capture="environment" style="display:none;" />
+    <button type="button" id="oasisVehPhotoBtn">Take vehicle photo</button>
+    <img id="oasisVehPhotoPrev" alt="Vehicle photo" />
+  </div>
 </div>
 
 <script>
 (function() {
-  let insideVisitsCache = [];
-  let undoTimer = null;
-  let lastExitedVisitId = null;
+  const PIN_OK_KEY = "oasis_guard_pin_unlocked_v1";
+  const STATE_KEY = "oasis_guard_camera_state_v1";
+  const LANG_KEY = "oasis_guard_lang_v1";
 
-  function placePanel() {
+  let insideList = [];
+  let undoTimer = null;
+  let pendingUndoId = null;
+  let selectedVType = "";
+  let vehPhotoDataUrl = "";
+
+  function getLang() {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === "hi" || saved === "en") return saved;
+    const hiBtn = document.querySelector("[data-lang='hi'], #langHi, .lang-hi");
+    if (hiBtn && (hiBtn.classList.contains("active") || hiBtn.classList.contains("is-active") || hiBtn.getAttribute("aria-pressed") === "true")) {
+      return "hi";
+    }
+    return "en";
+  }
+
+  function t(en, hi) {
+    return getLang() === "hi" ? hi : en;
+  }
+
+  function applyLanguageLabels() {
+    const titleEl = document.getElementById("oiTitleTxt");
+    const shiftBtn = document.getElementById("oiReviewBtn");
+    const searchEl = document.getElementById("oiSearchInput");
+    const undoBtn = document.getElementById("oiUndoBtn");
+    const vehToggle = document.getElementById("oasisVehToggle");
+    const vehNum = document.getElementById("oasisVehNum");
+    const vehWarn = document.getElementById("oasisVehWarn");
+    const vehPhotoBtn = document.getElementById("oasisVehPhotoBtn");
+
+    if (titleEl) titleEl.textContent = t("Inside now", "अभी अंदर");
+    if (shiftBtn) shiftBtn.textContent = t("Review list", "सूची देखें");
+    if (searchEl) searchEl.placeholder = t("Search name, flat, vehicle", "नाम, फ़्लैट या वाहन खोजें");
+    if (undoBtn) undoBtn.textContent = t("Undo", "पूर्ववत");
+    if (vehToggle) vehToggle.textContent = t("+ Add vehicle (optional)", "+ वाहन जोड़ें (वैकल्पिक)");
+    if (vehNum) vehNum.placeholder = t("e.g. RJ20CD5678 or 22BH1234AA", "जैसे RJ20CD5678 या 22BH1234AA");
+    if (vehWarn) vehWarn.textContent = t("Please check the number", "कृपया नंबर जांचें");
+    if (vehPhotoBtn) vehPhotoBtn.textContent = t("Take vehicle photo", "वाहन की फ़ोटो लें");
+
+    const typeMap = {
+      bike: t("Bike", "बाइक"),
+      car: t("Car", "कार"),
+      auto: t("Auto", "ऑटो"),
+      other: t("Other", "अन्य")
+    };
+    document.querySelectorAll(".ov-btn").forEach(function(b) {
+      const k = b.getAttribute("data-vtype");
+      if (k && typeMap[k]) b.textContent = typeMap[k];
+    });
+    renderInsideCards();
+  }
+
+  function saveCameraSnapshot(visitorPhotoUrl) {
+    try {
+      const prev = JSON.parse(localStorage.getItem(STATE_KEY) || "{}");
+      const inputs = {};
+      document.querySelectorAll("input, select, textarea").forEach(function(el) {
+        if (!el || el.type === "file" || el.type === "password") return;
+        const key = el.id || el.name;
+        if (key) inputs[key] = el.value;
+      });
+      const snap = {
+        screen: (typeof currentScreen !== "undefined" && currentScreen && currentScreen !== "login")
+          ? currentScreen
+          : (prev.screen || "newEntry"),
+        selectedFlat: (typeof selectedFlat !== "undefined" && selectedFlat) ? selectedFlat : prev.selectedFlat,
+        selectedType: (typeof selectedType !== "undefined" && selectedType) ? selectedType : prev.selectedType,
+        inputs: inputs,
+        visitorPhotoUrl: visitorPhotoUrl || prev.visitorPhotoUrl || null
+      };
+      localStorage.setItem(STATE_KEY, JSON.stringify(snap));
+      localStorage.setItem(PIN_OK_KEY, "1");
+    } catch (_) {}
+  }
+
+  function unlockGuardIfVerified() {
+    try {
+      if (localStorage.getItem(PIN_OK_KEY) !== "1") return;
+      const loginEl = document.getElementById("screenLogin");
+      if (loginEl) loginEl.classList.add("hidden");
+      const mainEl = document.getElementById("guardMain");
+      if (mainEl) mainEl.classList.remove("hidden");
+      const navEl = document.getElementById("guardBottomNav");
+      if (navEl) navEl.classList.remove("hidden");
+
+      const raw = localStorage.getItem(STATE_KEY);
+      if (raw) {
+        const snap = JSON.parse(raw);
+        if (snap.inputs) {
+          Object.keys(snap.inputs).forEach(function(k) {
+            const el = document.getElementById(k) || document.querySelector("[name="" + k + ""]");
+            if (el && el.type !== "file" && el.type !== "password" && snap.inputs[k] != null) {
+              el.value = snap.inputs[k];
+              el.dispatchEvent(new Event("input", { bubbles: true }));
+              el.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+          });
+        }
+        if (typeof selectedFlat !== "undefined" && snap.selectedFlat) selectedFlat = snap.selectedFlat;
+        if (typeof selectedType !== "undefined" && snap.selectedType) selectedType = snap.selectedType;
+        if (snap.visitorPhotoUrl) {
+          const prevImg = document.querySelector("#photoPreview, #visitorPhotoPreview, img[id*="photo" i]");
+          if (prevImg && prevImg.tagName === "IMG") {
+            prevImg.src = snap.visitorPhotoUrl;
+            prevImg.classList.remove("hidden");
+            prevImg.style.display = "block";
+          }
+        }
+        if (typeof showGuardScreen === "function" && snap.screen && snap.screen !== "login") {
+          showGuardScreen(snap.screen);
+          const loginAfter = document.getElementById("screenLogin");
+          if (loginAfter) loginAfter.classList.add("hidden");
+          const mainAfter = document.getElementById("guardMain");
+          if (mainAfter) mainAfter.classList.remove("hidden");
+        }
+      }
+    } catch (_) {}
+  }
+
+  function placeWidgets() {
     const panel = document.getElementById("oasisInsidePanel");
-    const home = document.getElementById("screenHome") || document.getElementById("guardMain") || document.body;
+    const home = document.getElementById("screenHome") || document.getElementById("guardMain");
     if (panel && home && panel.parentElement !== home) {
       home.insertBefore(panel, home.firstChild);
     }
-
-    const nav = document.getElementById("guardBottomNav");
-    if (nav && !document.getElementById("oasisNavInsideBtn")) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.id = "oasisNavInsideBtn";
-      btn.className = nav.firstElementChild ? nav.firstElementChild.className : "";
-      btn.innerHTML = "<span>Inside / अंदर</span>";
-      btn.addEventListener("click", function() {
-        if (typeof showGuardScreen === "function") showGuardScreen("home");
-        fetchInsideVisits();
-        if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-      nav.appendChild(btn);
+    const vehBox = document.getElementById("oasisVehBox");
+    const entry = document.getElementById("screenNewEntry");
+    if (vehBox && entry && vehBox.parentElement !== entry) {
+      entry.appendChild(vehBox);
     }
+    const extraNav = document.getElementById("oasisNavInsideBtn");
+    if (extraNav && extraNav.parentElement) extraNav.parentElement.removeChild(extraNav);
   }
 
-  function formatDuration(ms) {
-    const totalMins = Math.max(0, Math.floor(ms / 60000));
-    const hrs = Math.floor(totalMins / 60);
-    const mins = totalMins % 60;
-    if (hrs > 0) return hrs + "h " + mins + "m / " + hrs + "घं " + mins + "मि";
-    return mins + "m / " + mins + "मि";
+  function fmtDuration(ms) {
+    const mins = Math.max(0, Math.floor(ms / 60000));
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h > 0) return t(h + "h " + m + "m", h + "घं " + m + "मि");
+    return t(m + "m", m + "मि");
   }
 
-  function formatTimeShort(isoStr) {
-    if (!isoStr) return "—";
-    const d = new Date(isoStr);
-    if (Number.isNaN(d.getTime())) return isoStr;
+  function fmtClock(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
     return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   }
 
-  function escapeHtml(s) {
-    return String(s || "").replace(/[&<>"']/g, function(c) {
-      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[c];
-    });
-  }
+  function renderInsideCards() {
+    const box = document.getElementById("oiListBox");
+    const countEl = document.getElementById("oiCountTxt");
+    const shiftEl = document.getElementById("oiShiftTxt");
+    const q = ((document.getElementById("oiSearchInput") || {}).value || "").trim().toLowerCase();
+    if (!box) return;
 
-  function renderInsideVisits() {
-    const listEl = document.getElementById("oasisInsideList");
-    const countEl = document.getElementById("oasisInsideCount");
-    const shiftEl = document.getElementById("oasisShiftSummary");
-    const searchInput = document.getElementById("oasisInsideSearch");
-    if (!listEl) return;
-
-    const q = (searchInput && searchInput.value ? searchInput.value : "").trim().toLowerCase();
-    const filtered = insideVisitsCache.filter(function(v) {
+    const rows = insideList.filter(function(v) {
       if (!q) return true;
-      const hay = [v.visitor_name, v.flat_number, v.vehicle_number, v.visitor_type]
-        .filter(Boolean).join(" ").toLowerCase();
-      return hay.includes(q);
+      return [v.visitor_name, v.flat_number, v.vehicle_number, v.visitor_type]
+        .filter(Boolean).join(" ").toLowerCase().includes(q);
     });
 
-    if (countEl) countEl.textContent = String(insideVisitsCache.length);
-    if (shiftEl) {
-      shiftEl.textContent = "Shift check: " + insideVisitsCache.length + " Still inside / अभी भी अंदर";
-    }
+    if (countEl) countEl.textContent = String(insideList.length);
+    if (shiftEl) shiftEl.textContent = t("Shift check: " + insideList.length + " Still inside", "शिफ्ट जांच: " + insideList.length + " अभी भी अंदर");
 
-    if (!filtered.length) {
-      listEl.innerHTML = "<div class='oi-sub'>No visitors currently inside / अभी कोई आगंतुक अंदर नहीं है</div>";
+    if (!rows.length) {
+      box.innerHTML = "<div class='oi-sub'>" + t("No visitors currently inside", "अभी कोई आगंतुक अंदर नहीं है") + "</div>";
       return;
     }
 
     const now = Date.now();
-    listEl.innerHTML = filtered.map(function(v) {
-      const entryTs = v.entered_at ? Date.parse(v.entered_at) : (v.responded_at ? Date.parse(v.responded_at) : Date.parse(v.created_at));
-      const elapsedMs = Number.isFinite(entryTs) ? Math.max(0, now - entryTs) : 0;
-      const elapsedHrs = elapsedMs / 3600000;
-      let stayChip = "";
-      if (elapsedHrs > 12) {
-        stayChip = "<span class='oi-chip-red'>12h+ Stay / 12घं+</span>";
-      } else if (elapsedHrs > 4) {
-        stayChip = "<span class='oi-chip-amber'>Long stay / लंबा ठहराव</span>";
-      }
+    box.innerHTML = rows.map(function(v) {
+      const startTs = v.entered_at ? Date.parse(v.entered_at) : (v.responded_at ? Date.parse(v.responded_at) : Date.parse(v.created_at));
+      const elapsedMs = Number.isFinite(startTs) ? Math.max(0, now - startTs) : 0;
+      const hrs = elapsedMs / 3600000;
+      let chip = "";
+      if (hrs > 12) chip = "<span class='oi-chip-red'>" + t("12h+ stay", "12घं+ ठहराव") + "</span>";
+      else if (hrs > 4) chip = "<span class='oi-chip-amber'>" + t("Long stay", "लंबा ठहराव") + "</span>";
 
       const thumb = v.photo_url
-        ? "<img class='oi-thumb' src='" + escapeHtml(v.photo_url) + "' alt='photo' />"
+        ? "<img class='oi-thumb' src='" + String(v.photo_url).replace(/"/g, "&quot;") + "' alt='photo' />"
         : "<div class='oi-thumb'></div>";
-      const vehLine = v.vehicle_number
-        ? " • Vehicle / वाहन: " + escapeHtml(v.vehicle_number)
-        : "";
+      const vehStr = v.vehicle_number ? (" • " + t("Vehicle", "वाहन") + ": " + String(v.vehicle_number)) : "";
 
       return (
-        "<div class='oi-card' data-visit-id='" + escapeHtml(v.id) + "'>" +
-          "<div class='oi-card-top'>" +
+        "<div class='oi-card'>" +
+          "<div class='oi-top'>" +
             thumb +
-            "<div class='oi-meta'>" +
-              "<div class='oi-name'>" + escapeHtml(v.visitor_name || "Visitor") + "</div>" +
-              "<div class='oi-sub'>Flat / फ़्लैट: <strong>" + escapeHtml(v.flat_number || "") + "</strong> • " + escapeHtml(v.visitor_type || "Guest") + vehLine + "</div>" +
-              "<div class='oi-sub'>Entered / प्रवेश: " + escapeHtml(formatTimeShort(v.entered_at || v.responded_at || v.created_at)) + "</div>" +
+            "<div style='min-width:0;flex:1;'>" +
+              "<div class='oi-name'>" + String(v.visitor_name || "Visitor") + "</div>" +
+              "<div class='oi-sub'>" + t("Flat", "फ़्लैट") + ": <strong>" + String(v.flat_number || "") + "</strong> • " + String(v.visitor_type || "Guest") + vehStr + "</div>" +
+              "<div class='oi-sub'>" + t("Entered", "प्रवेश") + ": " + fmtClock(v.entered_at || v.responded_at || v.created_at) + "</div>" +
             "</div>" +
           "</div>" +
-          "<div class='oi-timer-row'>" +
-            "<span>Inside for / अंदर: " + escapeHtml(formatDuration(elapsedMs)) + "</span>" +
-            stayChip +
+          "<div class='oi-timer'>" +
+            "<span>" + t("Inside for", "अंदर") + ": " + fmtDuration(elapsedMs) + "</span>" +
+            chip +
           "</div>" +
-          "<button type='button' class='oi-left-btn' onclick='window.__oasisMarkVisitorLeft('" + escapeHtml(String(v.id)) + "')'>" +
-            "Visitor Left / आगंतुक गए" +
+          "<button type='button' class='oi-left-btn' data-exit-visit-id='" + String(v.id).replace(/"/g, "&quot;") + "'>" +
+            t("Visitor Left", "आगंतुक गए") +
           "</button>" +
         "</div>"
       );
     }).join("");
   }
 
-  async function fetchInsideVisits() {
+  async function refreshInside() {
     try {
-      const res = await fetch("/api/visits");
-      if (!res.ok) return;
-      const data = await res.json();
-      const rows = Array.isArray(data) ? data : (Array.isArray(data.visits) ? data.visits : []);
-      insideVisitsCache = rows.filter(function(v) {
+      const r = await fetch("/api/visits");
+      if (!r.ok) return;
+      const d = await r.json();
+      const all = Array.isArray(d) ? d : (Array.isArray(d.visits) ? d.visits : []);
+      insideList = all.filter(function(v) {
         const st = String(v.status || "").toLowerCase();
-        const isAllowed = st === "allowed" || st === "approved";
         const ins = String(v.inside_status || "").toLowerCase();
-        return isAllowed && ins === "inside" && !v.exited_at;
+        return (st === "allowed" || st === "approved") && ins === "inside" && !v.exited_at;
       });
-      renderInsideVisits();
+      renderInsideCards();
     } catch (_) {}
   }
-
-  function showUndoBar(visitId, visitorName) {
-    lastExitedVisitId = visitId;
-    const bar = document.getElementById("oasisUndoSnackbar");
-    const txt = document.getElementById("oasisUndoText");
-    if (!bar) return;
-    if (txt) txt.textContent = (visitorName || "Visitor") + " left / गए";
-    bar.style.display = "flex";
-    if (undoTimer) clearTimeout(undoTimer);
-    undoTimer = setTimeout(function() {
-      bar.style.display = "none";
-      lastExitedVisitId = null;
-    }, 5000);
-  }
-
-  window.__oasisMarkVisitorLeft = async function(visitId) {
-    const found = insideVisitsCache.find(function(v) { return String(v.id) === String(visitId); });
-    const vName = found ? found.visitor_name : "Visitor";
-    insideVisitsCache = insideVisitsCache.filter(function(v) { return String(v.id) !== String(visitId); });
-    renderInsideVisits();
-    showUndoBar(visitId, vName);
-    try {
-      await fetch("/api/visits/" + encodeURIComponent(visitId) + "/exit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ guard_id: "guard" })
-      });
-      setTimeout(fetchInsideVisits, 250);
-    } catch (_) {}
-  };
 
   document.addEventListener("click", async function(e) {
-    if (e.target && e.target.id === "oasisUndoBtn" && lastExitedVisitId) {
-      const idToUndo = lastExitedVisitId;
+    const tEl = e.target;
+    if (!tEl) return;
+
+    // Language button toggle listener
+    const langBtn = tEl.closest("[data-lang], #langEn, #langHi, .lang-toggle, button");
+    if (langBtn) {
+      const txt = (langBtn.textContent || "").trim().toLowerCase();
+      if (txt === "hi" || txt === "हिंदी" || langBtn.getAttribute("data-lang") === "hi") {
+        localStorage.setItem(LANG_KEY, "hi");
+        setTimeout(applyLanguageLabels, 50);
+      } else if (txt === "en" || txt === "english" || langBtn.getAttribute("data-lang") === "en") {
+        localStorage.setItem(LANG_KEY, "en");
+        setTimeout(applyLanguageLabels, 50);
+      }
+    }
+
+    // PIN pad / login unlock persistence
+    if (tEl.closest("#screenLogin")) {
+      localStorage.setItem(PIN_OK_KEY, "1");
+    }
+
+    // Camera / photo launch snapshot
+    if (tEl.closest("#openCamBtn") || tEl.matches("input[type="file"]") || /take photo|camera|photo|फ़ोटो/i.test(tEl.textContent || "")) {
+      saveCameraSnapshot(null);
+    }
+
+    // Visitor Left button handler via clean data attribute
+    const exitBtn = tEl.closest("[data-exit-visit-id]");
+    if (exitBtn) {
+      const vid = exitBtn.getAttribute("data-exit-visit-id");
+      const targetVisit = insideList.find(function(x) { return String(x.id) === String(vid); });
+      const vName = targetVisit ? targetVisit.visitor_name : t("Visitor", "आगंतुक");
+      insideList = insideList.filter(function(x) { return String(x.id) !== String(vid); });
+      renderInsideCards();
+
+      pendingUndoId = vid;
+      const bar = document.getElementById("oasisUndoBar");
+      const msg = document.getElementById("oiUndoMsg");
+      if (bar) {
+        if (msg) msg.textContent = vName + " " + t("left", "गए");
+        bar.style.display = "flex";
+      }
       if (undoTimer) clearTimeout(undoTimer);
-      const bar = document.getElementById("oasisUndoSnackbar");
-      if (bar) bar.style.display = "none";
-      lastExitedVisitId = null;
+      undoTimer = setTimeout(function() {
+        if (bar) bar.style.display = "none";
+        pendingUndoId = null;
+      }, 5000);
+
       try {
-        await fetch("/api/visits/" + encodeURIComponent(idToUndo) + "/undo-exit", {
+        await fetch("/api/visits/" + encodeURIComponent(vid) + "/exit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ guard_id: "guard" })
+        });
+        setTimeout(refreshInside, 250);
+      } catch (_) {}
+      return;
+    }
+
+    if (tEl.id === "oiUndoBtn" && pendingUndoId) {
+      const idUndo = pendingUndoId;
+      if (undoTimer) clearTimeout(undoTimer);
+      pendingUndoId = null;
+      const bar = document.getElementById("oasisUndoBar");
+      if (bar) bar.style.display = "none";
+      try {
+        await fetch("/api/visits/" + encodeURIComponent(idUndo) + "/undo-exit", {
           method: "POST",
           headers: { "Content-Type": "application/json" }
         });
-        await fetchInsideVisits();
+        await refreshInside();
       } catch (_) {}
+      return;
     }
-    if (e.target && e.target.id === "oasisShiftReviewBtn") {
-      await fetchInsideVisits();
+
+    if (tEl.id === "oiReviewBtn") {
+      await refreshInside();
       const panel = document.getElementById("oasisInsidePanel");
       if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+
+    if (tEl.id === "oasisVehToggle") {
+      const f = document.getElementById("oasisVehFields");
+      if (f) f.style.display = (f.style.display === "block") ? "none" : "block";
+      return;
+    }
+
+    const vBtn = tEl.closest(".ov-btn");
+    if (vBtn) {
+      selectedVType = vBtn.getAttribute("data-vtype") || "";
+      document.querySelectorAll(".ov-btn").forEach(function(b) { b.classList.toggle("is-selected", b === vBtn); });
+      return;
+    }
+
+    if (tEl.id === "oasisVehPhotoBtn") {
+      const fi = document.getElementById("oasisVehPhotoIn");
+      if (fi) fi.click();
     }
   });
 
-  document.addEventListener("input", function(e) {
-    if (e.target && e.target.id === "oasisInsideSearch") renderInsideVisits();
-  });
-
-  if (typeof io === "function") {
-    try {
-      const sock = io();
-      sock.on("visit_exited", fetchInsideVisits);
-      sock.on("visit_decided", fetchInsideVisits);
-      sock.on("visits_changed", fetchInsideVisits);
-    } catch (_) {}
-  }
-
-  window.addEventListener("DOMContentLoaded", function() {
-    placePanel();
-    fetchInsideVisits();
-    setInterval(renderInsideVisits, 30000);
-    setInterval(fetchInsideVisits, 15000);
-  });
-})();
-</script>
-
-
-<!-- Stage 4: Optional Vehicle Section, ~50KB Compression, Autocomplete & Fullscreen Viewer (oasis_stage4_vehicle_v1) -->
-<style>
-  #oasisVehicleBox {
-    margin: 12px 0;
-    padding: 12px;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 12px;
-    background: #f8fafc;
-    box-sizing: border-box;
-    width: 100%;
-    font-size: 18px;
-  }
-  #oasisVehicleToggleBtn {
-    width: 100%;
-    min-height: 52px;
-    border-radius: 10px;
-    border: 1.5px dashed #0284c7;
-    background: #e0f2fe;
-    color: #0c4a6e;
-    font-size: 18px;
-    font-weight: 700;
-    cursor: pointer;
-    padding: 10px 12px;
-  }
-  #oasisVehicleFields {
-    display: none;
-    margin-top: 12px;
-  }
-  .ov-type-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-  .ov-type-btn {
-    min-height: 50px;
-    border-radius: 10px;
-    border: 1.5px solid #cbd5e1;
-    background: #ffffff;
-    color: #0f172a;
-    font-size: 18px;
-    font-weight: 700;
-    cursor: pointer;
-    padding: 8px;
-  }
-  .ov-type-btn.is-selected {
-    background: #0f172a;
-    color: #ffffff;
-    border-color: #0f172a;
-  }
-  #oasisVehicleNumInput {
-    width: 100%;
-    box-sizing: border-box;
-    min-height: 50px;
-    padding: 10px 12px;
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    border: 1.5px solid #94a3b8;
-    border-radius: 10px;
-    text-transform: uppercase;
-  }
-  #oasisVehicleWarn {
-    display: none;
-    margin-top: 6px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    background: #fef3c7;
-    color: #92400e;
-    font-size: 16px;
-    font-weight: 600;
-  }
-  #oasisVehicleSuggest {
-    margin-top: 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .ov-suggest-item {
-    min-height: 48px;
-    text-align: left;
-    padding: 8px 12px;
-    border-radius: 8px;
-    border: 1px solid #93c5fd;
-    background: #eff6ff;
-    color: #1e3a8a;
-    font-size: 16px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  #oasisVehPhotoBtn {
-    margin-top: 10px;
-    width: 100%;
-    min-height: 52px;
-    border-radius: 10px;
-    border: 1.5px solid #0f172a;
-    background: #ffffff;
-    color: #0f172a;
-    font-size: 18px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  #oasisVehPhotoPreview {
-    display: none;
-    margin-top: 8px;
-    width: 100%;
-    max-height: 180px;
-    object-fit: cover;
-    border-radius: 10px;
-    border: 1px solid #cbd5e1;
-  }
-  #oasisFullscreenPhotoModal {
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-    background: rgba(0,0,0,0.92);
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-  }
-  #oasisFullscreenPhotoModal img {
-    max-width: 100%;
-    max-height: 80vh;
-    border-radius: 10px;
-  }
-  #oasisFullscreenPhotoModal button {
-    margin-top: 14px;
-    min-height: 50px;
-    padding: 10px 24px;
-    font-size: 18px;
-    font-weight: 700;
-    border-radius: 10px;
-    border: none;
-    background: #ffffff;
-    color: #0f172a;
-  }
-</style>
-
-<div id="oasisVehicleBox">
-  <button type="button" id="oasisVehicleToggleBtn">+ Add vehicle (optional) / वाहन जोड़ें (वैकल्पिक)</button>
-  <div id="oasisVehicleFields">
-    <div style="font-size:16px;font-weight:700;margin-bottom:6px;">Vehicle type / वाहन प्रकार</div>
-    <div class="ov-type-grid">
-      <button type="button" class="ov-type-btn" data-vtype="bike">🏍️ Bike / बाइक</button>
-      <button type="button" class="ov-type-btn" data-vtype="car">🚗 Car / कार</button>
-      <button type="button" class="ov-type-btn" data-vtype="auto">🛺 Auto / ऑटो</button>
-      <button type="button" class="ov-type-btn" data-vtype="other">🚚 Truck/Other / अन्य</button>
-    </div>
-    <label for="oasisVehicleNumInput" style="display:block;font-size:16px;font-weight:700;margin-bottom:4px;">
-      Vehicle number / वाहन नंबर
-    </label>
-    <input type="text" id="oasisVehicleNumInput" placeholder="e.g. RJ20CD5678 / 22BH1234AA" autocomplete="off" />
-    <div id="oasisVehicleWarn">Please check the number / कृपया नंबर जांचें</div>
-    <div id="oasisVehicleSuggest"></div>
-    <input type="file" id="oasisVehPhotoInput" accept="image/*" capture="environment" style="display:none;" />
-    <button type="button" id="oasisVehPhotoBtn">📷 Take vehicle photo / वाहन की फ़ोटो लें</button>
-    <img id="oasisVehPhotoPreview" alt="Vehicle preview" />
-  </div>
-</div>
-
-<div id="oasisFullscreenPhotoModal" role="dialog" aria-modal="true">
-  <img id="oasisFullscreenPhotoImg" src="" alt="Full screen photo" />
-  <button type="button" id="oasisFullscreenCloseBtn">Close / बंद करें</button>
-</div>
-
-<script>
-(function() {
-  let selectedVehicleType = "";
-  let compressedVehicleDataUrl = "";
-  let lookupTimer = null;
-
-  function placeVehicleBox() {
-    const box = document.getElementById("oasisVehicleBox");
-    const entryScreen = document.getElementById("screenNewEntry");
-    if (box && entryScreen && box.parentElement !== entryScreen) {
-      const submitBtn = entryScreen.querySelector("button[type='submit'], #submitVisitBtn");
-      if (submitBtn && submitBtn.parentElement) {
-        submitBtn.parentElement.insertBefore(box, submitBtn);
-      } else {
-        entryScreen.appendChild(box);
-      }
+  document.addEventListener("change", function(e) {
+    const inp = e.target;
+    if (!inp) return;
+    if (inp.matches("input[type="file"]") && inp.id !== "oasisVehPhotoIn" && inp.files && inp.files[0]) {
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        saveCameraSnapshot(ev.target && ev.target.result ? ev.target.result : null);
+      };
+      reader.readAsDataURL(inp.files[0]);
     }
-  }
-
-  function isForgivingIndianPlate(raw) {
-    if (!raw) return true;
-    const clean = raw.toUpperCase().replace(/\s+/g, "");
-    const stdRegex = /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{3,4}$/;
-    const bhRegex = /^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$/;
-    return stdRegex.test(clean) || bhRegex.test(clean);
-  }
-
-  function compressImageTo50KB(file) {
-    return new Promise(function(resolve) {
+    if (inp.id === "oasisVehPhotoIn" && inp.files && inp.files[0]) {
       const reader = new FileReader();
       reader.onload = function(ev) {
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement("canvas");
-          const maxDim = 720;
-          let w = img.width;
-          let h = img.height;
-          if (w > maxDim || h > maxDim) {
-            if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          const maxD = 640;
+          let w = img.width, h = img.height;
+          if (w > maxD || h > maxD) {
+            if (w >= h) { h = Math.round((h * maxD) / w); w = maxD; }
+            else { w = Math.round((w * maxD) / h); h = maxD; }
           }
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, w, h);
-          let q = 0.65;
-          let dataUrl = canvas.toDataURL("image/jpeg", q);
-          while (dataUrl.length * 0.75 > 52000 && q > 0.25) {
-            q -= 0.1;
-            dataUrl = canvas.toDataURL("image/jpeg", q);
-          }
-          resolve(dataUrl);
+          canvas.width = w; canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          let q = 0.6, url = canvas.toDataURL("image/jpeg", q);
+          while (url.length * 0.75 > 52000 && q > 0.25) { q -= 0.1; url = canvas.toDataURL("image/jpeg", q); }
+          vehPhotoDataUrl = url;
+          const prev = document.getElementById("oasisVehPhotoPrev");
+          if (prev) { prev.src = url; prev.style.display = "block"; }
         };
         img.src = ev.target.result;
       };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  async function runVehicleAutocomplete(q) {
-    const box = document.getElementById("oasisVehicleSuggest");
-    if (!box) return;
-    if (!q || q.length < 3) {
-      box.innerHTML = "";
-      return;
-    }
-    try {
-      const res = await fetch("/api/vehicles/lookup?q=" + encodeURIComponent(q));
-      if (!res.ok) return;
-      const data = await res.json();
-      const list = Array.isArray(data.vehicles) ? data.vehicles : [];
-      box.innerHTML = list.map(function(item) {
-        return (
-          "<button type='button' class='ov-suggest-item' " +
-            "data-vnum='" + String(item.vehicle_number || "") + "' " +
-            "data-vtype='" + String(item.vehicle_type || "other") + "' " +
-            "data-vname='" + String(item.visitor_name || "") + "' " +
-            "data-vflat='" + String(item.flat_number || "") + "'>" +
-            String(item.vehicle_number) + " — " + String(item.visitor_name || "Visitor") + " (" + String(item.flat_number || "") + ")" +
-          "</button>"
-        );
-      }).join("");
-    } catch (_) {}
-  }
-
-  document.addEventListener("click", function(e) {
-    const t = e.target;
-    if (!t) return;
-
-    if (t.id === "oasisVehicleToggleBtn") {
-      const fields = document.getElementById("oasisVehicleFields");
-      if (fields) {
-        const open = fields.style.display === "block";
-        fields.style.display = open ? "none" : "block";
-      }
-      return;
-    }
-
-    const typeBtn = t.closest(".ov-type-btn");
-    if (typeBtn) {
-      selectedVehicleType = typeBtn.getAttribute("data-vtype") || "";
-      document.querySelectorAll(".ov-type-btn").forEach(function(b) {
-        b.classList.toggle("is-selected", b === typeBtn);
-      });
-      return;
-    }
-
-    const sugBtn = t.closest(".ov-suggest-item");
-    if (sugBtn) {
-      const numEl = document.getElementById("oasisVehicleNumInput");
-      if (numEl) numEl.value = sugBtn.getAttribute("data-vnum") || "";
-      const vName = sugBtn.getAttribute("data-vname") || "";
-      const vFlat = sugBtn.getAttribute("data-vflat") || "";
-      const vType = sugBtn.getAttribute("data-vtype") || "";
-      const nameInput = document.querySelector("#visitorName, #visitor_name, input[name='visitor_name']");
-      if (nameInput && vName) nameInput.value = vName;
-      const flatInput = document.querySelector("#flatNumber, #flat_number, select[name='flat_number'], input[name='flat_number']");
-      if (flatInput && vFlat) flatInput.value = vFlat;
-      if (typeof selectedFlat !== "undefined" && vFlat) selectedFlat = vFlat;
-      if (vType) {
-        selectedVehicleType = vType;
-        document.querySelectorAll(".ov-type-btn").forEach(function(b) {
-          b.classList.toggle("is-selected", b.getAttribute("data-vtype") === vType);
-        });
-      }
-      const warn = document.getElementById("oasisVehicleWarn");
-      if (warn) warn.style.display = "none";
-      const sugBox = document.getElementById("oasisVehicleSuggest");
-      if (sugBox) sugBox.innerHTML = "";
-      return;
-    }
-
-    if (t.id === "oasisVehPhotoBtn") {
-      const fIn = document.getElementById("oasisVehPhotoInput");
-      if (fIn) fIn.click();
-      return;
-    }
-
-    if (t.tagName === "IMG" && t.src && (t.classList.contains("oi-thumb") || t.id === "oasisVehPhotoPreview")) {
-      const modal = document.getElementById("oasisFullscreenPhotoModal");
-      const mImg = document.getElementById("oasisFullscreenPhotoImg");
-      if (modal && mImg) {
-        mImg.src = t.src;
-        modal.style.display = "flex";
-      }
-      return;
-    }
-
-    if (t.id === "oasisFullscreenCloseBtn" || t.id === "oasisFullscreenPhotoModal") {
-      const modal = document.getElementById("oasisFullscreenPhotoModal");
-      if (modal) modal.style.display = "none";
+      reader.readAsDataURL(inp.files[0]);
     }
   });
 
   document.addEventListener("input", function(e) {
-    if (e.target && e.target.id === "oasisVehicleNumInput") {
-      const clean = e.target.value.toUpperCase().replace(/\s+/g, "");
+    if (e.target && e.target.id === "oiSearchInput") renderInsideCards();
+    if (e.target && e.target.id === "oasisVehNum") {
+      const clean = e.target.value.toUpperCase().replace(/s+/g, "");
       e.target.value = clean;
-      const warn = document.getElementById("oasisVehicleWarn");
-      if (warn) warn.style.display = (clean && !isForgivingIndianPlate(clean)) ? "block" : "none";
-      clearTimeout(lookupTimer);
-      lookupTimer = setTimeout(function() { runVehicleAutocomplete(clean); }, 220);
-    }
-  });
-
-  document.addEventListener("change", async function(e) {
-    if (e.target && e.target.id === "oasisVehPhotoInput" && e.target.files && e.target.files[0]) {
-      compressedVehicleDataUrl = await compressImageTo50KB(e.target.files[0]);
-      const prev = document.getElementById("oasisVehPhotoPreview");
-      if (prev && compressedVehicleDataUrl) {
-        prev.src = compressedVehicleDataUrl;
-        prev.style.display = "block";
-      }
+      const warn = document.getElementById("oasisVehWarn");
+      const ok = !clean || /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{3,4}$/.test(clean) || /^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$/.test(clean);
+      if (warn) warn.style.display = ok ? "none" : "block";
     }
   });
 
@@ -2457,26 +2197,40 @@
     try {
       const url = typeof input === "string" ? input : (input && input.url) || "";
       if (url.includes("/api/visits") && init && String(init.method || "GET").toUpperCase() === "POST" && !url.includes("/decision") && !url.includes("/exit")) {
-        const vNum = ((document.getElementById("oasisVehicleNumInput") || {}).value || "").toUpperCase().replace(/\s+/g, "").trim();
+        const vNum = ((document.getElementById("oasisVehNum") || {}).value || "").toUpperCase().replace(/s+/g, "").trim();
         if (init.body instanceof FormData) {
           if (vNum) init.body.set("vehicle_number", vNum);
-          if (selectedVehicleType) init.body.set("vehicle_type", selectedVehicleType);
-          if (compressedVehicleDataUrl) init.body.set("vehicle_photo_data", compressedVehicleDataUrl);
-        } else if (typeof init.body === "string") {
-          try {
-            const parsed = JSON.parse(init.body);
-            if (vNum) parsed.vehicle_number = vNum;
-            if (selectedVehicleType) parsed.vehicle_type = selectedVehicleType;
-            if (compressedVehicleDataUrl) parsed.vehicle_photo_data = compressedVehicleDataUrl;
-            init.body = JSON.stringify(parsed);
-          } catch (_) {}
+          if (selectedVType) init.body.set("vehicle_type", selectedVType);
+          if (vehPhotoDataUrl) init.body.set("vehicle_photo_data", vehPhotoDataUrl);
         }
       }
     } catch (_) {}
     return origFetch.apply(this, arguments);
   };
 
-  window.addEventListener("DOMContentLoaded", placeVehicleBox);
+  if (typeof io === "function") {
+    try {
+      const s = io();
+      s.on("visit_exited", refreshInside);
+      s.on("visit_decided", refreshInside);
+      s.on("visits_changed", refreshInside);
+    } catch (_) {}
+  }
+
+  window.addEventListener("DOMContentLoaded", function() {
+    placeWidgets();
+    applyLanguageLabels();
+    unlockGuardIfVerified();
+    refreshInside();
+    setInterval(renderInsideCards, 30000);
+    setInterval(refreshInside, 15000);
+  });
+  window.addEventListener("pageshow", function() {
+    unlockGuardIfVerified();
+    refreshInside();
+  });
+  setTimeout(unlockGuardIfVerified, 200);
+  setTimeout(unlockGuardIfVerified, 800);
 })();
 </script>
 
