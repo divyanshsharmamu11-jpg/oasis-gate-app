@@ -33,6 +33,17 @@ const upload = multer({ storage, limits: { fileSize: 8 * 1024 * 1024 } });
 
 
 // oasis_inside_status_normalize_v1
+
+// oasis_nocache_html_v1
+app.use((req, res, next) => {
+  if (["/guard", "/resident", "/admin", "/guard.html", "/resident.html", "/admin.html"].includes(req.path)) {
+    res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.set("Pragma", "no-cache");
+    res.set("Expires", "0");
+  }
+  next();
+});
+
 app.use((req, res, next) => {
   if (req.method === "GET" && req.path === "/api/visits") {
     const origJson = res.json.bind(res);
