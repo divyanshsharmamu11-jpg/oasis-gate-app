@@ -1692,5 +1692,82 @@
 })();
 </script>
 
+
+<!-- oasis_ios_webpush_full_v2 -->
+<script>
+(function() {
+  function urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  }
+
+  function currentResidentFlat() {
+    const el = document.querySelector("#flatSelect, #residentFlat, #flatInput, select[name="flat_number"], input[name="flat_number"]");
+    if (el && el.value) return String(el.value).trim().toUpperCase();
+    return String(localStorage.getItem("oasis_resident_flat") || "").trim().toUpperCase();
+  }
+
+  async function registerAndSubscribePush(requestPermIfNeeded) {
+    try {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      await navigator.serviceWorker.ready;
+
+      let perm = typeof Notification !== "undefined" ? Notification.permission : "default";
+      if (perm === "default" && requestPermIfNeeded && typeof Notification !== "undefined") {
+        perm = await Notification.requestPermission();
+      }
+      if (perm !== "granted") return false;
+
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        const keyRes = await fetch("/api/push/public-key");
+        const keyJson = await keyRes.json();
+        const pubKey = keyJson && keyJson.publicKey;
+        if (!pubKey) return false;
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(pubKey)
+        });
+      }
+
+      if (sub) {
+        await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            subscription: sub,
+            flat_number: currentResidentFlat(),
+            platform: "ios-pwa"
+          })
+        });
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  window.oasisEnableIosPush = function() {
+    return registerAndSubscribePush(true);
+  };
+
+  window.addEventListener("load", function() {
+    setTimeout(function() { registerAndSubscribePush(false); }, 1000);
+  });
+
+  document.addEventListener("click", function() {
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      registerAndSubscribePush(false);
+    }
+  }, { capture: true, passive: true });
+})();
+</script>
+
 </body>
 </html>

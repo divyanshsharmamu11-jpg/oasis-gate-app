@@ -1,47 +1,50 @@
-const STATIC_CACHE = "oasis-static-v1";
-const STATIC_ASSETS = [
-  "/oasis-ui.css",
-  "/oasis-ui.js",
-  "/manifest.json",
-  "/guard",
-  "/resident",
-  "/admin"
-];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
-  );
+self.addEventListener("install", function(event) {
   self.skipWaiting();
 });
 
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== STATIC_CACHE).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+self.addEventListener("activate", function(event) {
+  event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  if (req.method !== "GET") return;
+self.addEventListener("push", function(event) {
+  let data = { title: "Visitor at Gate", body: "New visitor waiting for approval" };
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      data = Object.assign(data, parsed);
+    } catch (_) {
+      data.body = event.data.text() || data.body;
+    }
+  }
+  const options = {
+    body: data.body,
+    icon: "/icon-192.png",
+    badge: "/icon-192.png",
+    data: {
+      url: data.url || "/resident",
+      flat_number: data.flat_number || "",
+      visit_id: data.visit_id || ""
+    },
+    tag: data.visit_id ? ("visit-" + data.visit_id) : "oasis-gate-visit",
+    renotify: true
+  };
+  event.waitUntil(self.registration.showNotification(data.title, options));
+});
 
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/socket.io/")) return;
-
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.ok && (url.pathname.endsWith(".css") || url.pathname.endsWith(".js") || url.pathname.endsWith(".json") || url.pathname.endsWith(".html") || url.pathname === "/guard" || url.pathname === "/resident" || url.pathname === "/admin")) {
-          const copy = res.clone();
-          caches.open(STATIC_CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+self.addEventListener("notificationclick", function(event) {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || "/resident";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function(clientList) {
+      for (const client of clientList) {
+        if ("focus" in client) {
+          client.navigate(targetUrl).catch(function() {});
+          return client.focus();
         }
-        return res;
-      });
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
     })
   );
 });
