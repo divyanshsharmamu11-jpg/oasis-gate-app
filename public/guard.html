@@ -1489,5 +1489,60 @@
       showGuardScreen('login');
     }
   </script>
+
+<script>
+(function() {
+  const DRAFT_KEY = "oasis_guard_draft_v1";
+  const AUTH_PERSIST_KEY = "oasis_guard_session_ok_v1";
+
+  function saveGuardDraft() {
+    try {
+      const draft = {};
+      document.querySelectorAll("input, select, textarea").forEach((el) => {
+        if (!el || el.type === "file" || el.type === "password") return;
+        const key = el.id || el.name;
+        if (!key) return;
+        draft[key] = el.value;
+      });
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      localStorage.setItem(AUTH_PERSIST_KEY, "1");
+    } catch (e) {}
+  }
+
+  function restoreGuardDraft() {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw);
+      Object.keys(draft).forEach((key) => {
+        const el = document.getElementById(key) || document.querySelector("[name="" + key + ""]");
+        if (el && el.type !== "file" && el.type !== "password" && !el.value) {
+          el.value = draft[key];
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+    } catch (e) {}
+  }
+
+  document.addEventListener("click", (e) => {
+    const target = e.target;
+    if (!target) return;
+    if (target.matches("input[type="file"]") || target.closest("label[for]") || (target.textContent && /camera|photo|snap|picture/i.test(target.textContent))) {
+      saveGuardDraft();
+    }
+  }, true);
+
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.matches("input[type="file"]")) {
+      localStorage.setItem(AUTH_PERSIST_KEY, "1");
+    }
+  }, true);
+
+  window.addEventListener("DOMContentLoaded", restoreGuardDraft);
+  window.addEventListener("pageshow", restoreGuardDraft);
+})();
+</script>
+
 </body>
 </html>
