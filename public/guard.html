@@ -2551,5 +2551,156 @@
 })();
 </script>
 
+
+<!-- oasis_history_mobile_full_v1 -->
+<style>
+  #screenHistory .card,
+  #screenHistory [class*="history"] .card,
+  #historyList .card,
+  .vh-full-card {
+    max-width: 100% !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+  }
+  .vh-full-card {
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    background: #ffffff;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .vh-full-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .vh-full-name {
+    font-size: 17px;
+    font-weight: 700;
+    color: #0f172a;
+    word-break: break-word;
+    white-space: normal;
+    flex: 1 1 180px;
+  }
+  .vh-full-badge {
+    font-size: 13px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .vh-badge-allowed { background: #dcfce7; color: #166534; }
+  .vh-badge-waiting { background: #fef9c3; color: #854d0e; }
+  .vh-badge-denied { background: #fee2e2; color: #991b1b; }
+  .vh-full-meta {
+    font-size: 15px;
+    color: #334155;
+    word-break: break-word;
+    white-space: normal;
+  }
+  .vh-full-meta div {
+    margin-top: 3px;
+  }
+</style>
+<script>
+(function() {
+  function fmtTimeShort(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function enhanceHistoryCards() {
+    const historyRoot = document.getElementById("screenHistory") || document.getElementById("historyList");
+    if (!historyRoot) return;
+
+    historyRoot.querySelectorAll("*").forEach(function(el) {
+      const st = getComputedStyle(el);
+      if (st.textOverflow === "ellipsis" || (st.whiteSpace === "nowrap" && el.offsetWidth < el.scrollWidth)) {
+        el.style.whiteSpace = "normal";
+        el.style.textOverflow = "clip";
+        el.style.overflow = "visible";
+      }
+    });
+
+    const cards = historyRoot.querySelectorAll(".card, .visit-card, .history-item");
+    cards.forEach(function(card) {
+      if (card.dataset.vhMobileExpanded === "1") return;
+      const vid = card.getAttribute("data-visit-id") || card.dataset.visitId;
+      const v = (window.__oasisLatestVisits || []).find(function(x) { return String(x.id) === String(vid); });
+      if (!v) return;
+
+      card.dataset.vhMobileExpanded = "1";
+      card.classList.add("vh-full-card");
+
+      const statusRaw = String(v.status || "pending").toLowerCase();
+      const badgeClass = (statusRaw === "allowed" || statusRaw === "approved")
+        ? "vh-badge-allowed"
+        : (statusRaw === "denied" || statusRaw === "rejected" ? "vh-badge-denied" : "vh-badge-waiting");
+      const statusLabel = v.status ? (String(v.status).charAt(0).toUpperCase() + String(v.status).slice(1)) : "Pending";
+
+      const enteredStr = fmtTimeShort(v.entered_at || v.responded_at || v.created_at);
+      const exitedStr = fmtTimeShort(v.exited_at);
+      let durStr = "";
+      if (v.entered_at && v.exited_at) {
+        const ms = Math.max(0, Date.parse(v.exited_at) - Date.parse(v.entered_at));
+        if (Number.isFinite(ms)) {
+          const mins = Math.floor(ms / 60000);
+          durStr = Math.floor(mins / 60) > 0 ? (Math.floor(mins / 60) + "h " + (mins % 60) + "m") : (mins + "m");
+        }
+      } else if (!v.exited_at && (statusRaw === "allowed" || statusRaw === "approved")) {
+        durStr = "Still inside";
+      }
+
+      const lines = [];
+      if (v.flat_number) lines.push("Flat: <strong>" + String(v.flat_number) + "</strong>");
+      if (v.visitor_type) lines.push("Type: " + String(v.visitor_type));
+      if (v.phone) lines.push("Phone: " + String(v.phone));
+      if (v.vehicle_number) lines.push("Vehicle: <strong>" + String(v.vehicle_number) + "</strong>" + (v.vehicle_type ? (" (" + v.vehicle_type + ")") : ""));
+      if (enteredStr) lines.push("Entered: " + enteredStr);
+      if (exitedStr) lines.push("Exited: " + exitedStr);
+      if (durStr) lines.push("Duration: " + durStr);
+
+      card.innerHTML =
+        "<div class='vh-full-top'>" +
+          "<div class='vh-full-name'>" + String(v.visitor_name || "Visitor") + "</div>" +
+          "<span class='vh-full-badge " + badgeClass + "'>" + statusLabel + "</span>" +
+        "</div>" +
+        "<div class='vh-full-meta'>" +
+          lines.map(function(l) { return "<div>" + l + "</div>"; }).join("") +
+        "</div>";
+    });
+  }
+
+  const origFetch = window.fetch;
+  window.fetch = async function(input, init) {
+    const res = await origFetch.apply(this, arguments);
+    try {
+      const url = typeof input === "string" ? input : (input && input.url) || "";
+      if (url.includes("/api/visits")) {
+        const clone = res.clone();
+        const data = await clone.json();
+        const list = Array.isArray(data) ? data : (Array.isArray(data.visits) ? data.visits : []);
+        if (list.length) {
+          window.__oasisLatestVisits = list;
+          setTimeout(enhanceHistoryCards, 60);
+        }
+      }
+    } catch (_) {}
+    return res;
+  };
+
+  setInterval(enhanceHistoryCards, 1200);
+})();
+</script>
+
 </body>
 </html>
