@@ -3151,5 +3151,90 @@
 })();
 </script>
 
+
+<!-- oasis_history_broad_match_v4 -->
+<style>
+  @media (max-width: 768px) {
+    #screenHistory *, #historyList *, #tabHistory *, [data-tab="history"] * {
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+    }
+    .oasis-v4-card {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 10px !important;
+      width: 100% !important;
+      padding: 12px !important;
+      margin-bottom: 10px !important;
+      background: #ffffff !important;
+      border: 1px solid #cbd5e1 !important;
+      border-radius: 12px !important;
+    }
+    .oasis-v4-card div, .oasis-v4-card span {
+      white-space: normal !important;
+      text-overflow: clip !important;
+      overflow: visible !important;
+      word-break: break-word !important;
+    }
+  }
+</style>
+<script>
+(function() {
+  function initCap(s) {
+    s = String(s || "").trim();
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+  }
+  function fmtHM(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+  function sweepHistory() {
+    const visits = window.__oasisLatestVisits || [];
+    const allEls = Array.from(document.querySelectorAll("div, li, tr, article"));
+    allEls.forEach(function(el) {
+      if (el.dataset.oasisV4 === "1") return;
+      if (el.closest("#oasisInsidePanel, #oasisHistPhotoModal, #screenLogin")) return;
+      const txt = (el.textContent || "").trim();
+      if (!txt || txt.length > 320) return;
+      if (!/(Allowed|Waiting|Denied|Approved|Rejected)/i.test(txt)) return;
+      if (el.querySelector(".oasis-v4-card")) return;
+
+      const hit = visits.find(function(v) {
+        const n = String(v.visitor_name || "").trim().toLowerCase();
+        const f = String(v.flat_number || "").trim().toLowerCase();
+        const l = txt.toLowerCase();
+        return (n && l.includes(n)) || (f && l.includes(f));
+      });
+      if (!hit) return;
+
+      el.dataset.oasisV4 = "1";
+      el.classList.add("oasis-v4-card");
+
+      const parts = String(hit.visitor_name || "Visitor").trim().split(/s+/);
+      const av = parts.length > 1 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : String(hit.visitor_name || "V").slice(0, 2).toUpperCase();
+      const st = String(hit.status || "waiting").toLowerCase();
+      const bg = (st === "allowed" || st === "approved") ? "#dcfce7" : ((st === "denied" || st === "rejected") ? "#fee2e2" : "#fef3c7");
+      const fg = (st === "allowed" || st === "approved") ? "#15803d" : ((st === "denied" || st === "rejected") ? "#b91c1c" : "#b45309");
+
+      const meta = [hit.visitor_type, hit.vehicle_number ? ("Veh: " + hit.vehicle_number) : "", fmtHM(hit.entered_at || hit.responded_at || hit.created_at)].filter(Boolean).join(" · ");
+
+      el.innerHTML =
+        "<div style='display:flex;align-items:center;gap:10px;flex:1;min-width:0;'>" +
+          "<div style='width:38px;height:38px;min-width:38px;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;'>" + av + "</div>" +
+          "<div style='flex:1;min-width:0;'>" +
+            "<div style='font-size:15px;font-weight:700;color:#0f172a;'>" + (hit.visitor_name || "Visitor") + (hit.flat_number ? (" · " + hit.flat_number) : "") + "</div>" +
+            "<div style='font-size:13px;color:#475569;margin-top:2px;'>" + meta + "</div>" +
+          "</div>" +
+        "</div>" +
+        "<span style='font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:" + bg + ";color:" + fg + ";white-space:nowrap;'>" + initCap(hit.status || "Waiting") + "</span>";
+    });
+  }
+  setInterval(sweepHistory, 900);
+})();
+</script>
+
 </body>
 </html>
