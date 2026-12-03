@@ -594,6 +594,39 @@ app.post('/api/visits', upload.single('photo'), async (req, res) => {
     let ringCount = 0;
     // Single push per visit (no 5s repeat spam after user sees/answers call)
 
+    
+    try {
+      const bodyObj = req.body || {};
+      const vNum = String(bodyObj.vehicle_number || "").toUpperCase().replace(/\s+/g, "").trim() || null;
+      const rawVType = String(bodyObj.vehicle_type || "").toLowerCase().trim();
+      const vType = ["bike", "car", "auto", "truck", "other"].includes(rawVType) ? rawVType : (vNum ? "other" : null);
+      let vPhotoPath = String(bodyObj.vehicle_photo_path || "").trim() || null;
+
+      if (!vPhotoPath && bodyObj.vehicle_photo_data && String(bodyObj.vehicle_photo_data).startsWith("data:image/")) {
+        const uploadsDir = path.join(__dirname, "public", "uploads");
+        if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+        const b64 = String(bodyObj.vehicle_photo_data).split(",")[1] || "";
+        const fname = "veh_" + visit.id + "_" + Date.now() + ".jpg";
+        fs.writeFileSync(path.join(uploadsDir, fname), Buffer.from(b64, "base64"));
+        vPhotoPath = "/uploads/" + fname;
+      }
+
+      if (vNum || vType || vPhotoPath) {
+        visit.vehicle_number = vNum;
+        visit.vehicle_type = vType;
+        visit.vehicle_photo_path = vPhotoPath;
+        if (!USE_SUPABASE && sqliteDb) {
+          sqliteDb.prepare("UPDATE visits SET vehicle_number = ?, vehicle_type = ?, vehicle_photo_path = ? WHERE id = ?")
+            .run(vNum, vType, vPhotoPath, visit.id);
+        } else if (USE_SUPABASE && supabase) {
+          await supabase
+            .from("visits")
+            .update({ vehicle_number: vNum, vehicle_type: vType, vehicle_photo_path: vPhotoPath })
+            .eq("id", visit.id);
+        }
+      }
+    } catch (_) {}
+
     res.json({ ok: true, visit });
   } catch (err) {
     console.error('[POST /api/visits] Error:', err);
@@ -718,6 +751,75 @@ app.post("/api/visits/:id/undo-exit", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+
+app.get("/api/vehicles/lookup", async (req, res) => {
+  try {
+    const q = String((req.query && req.query.q) || "").toUpperCase().replace(/\s+/g, "");
+    let rows = [];
+    if (!USE_SUPABASE && sqliteDb) {
+      rows = sqliteDb.prepare("SELECT vehicle_number, vehicle_type, visitor_name, flat_number, created_at FROM visits WHERE vehicle_number IS NOT NULL AND vehicle_number != '' ORDER BY id DESC LIMIT 200").all();
+    } else if (USE_SUPABASE && supabase) {
+      const { data, error } = await supabase
+        .from("visits")
+        .select("vehicle_number, vehicle_type, visitor_name, flat_number, created_at")
+        .not("vehicle_number", "is", null)
+        .neq("vehicle_number", "")
+        .order("id", { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      rows = data || [];
+    }
+    const seen = new Set();
+    const matches = [];
+    for (const r of rows) {
+      const norm = String(r.vehicle_number || "").toUpperCase().replace(/\s+/g, "");
+      if (!norm || seen.has(norm)) continue;
+      if (q && !norm.includes(q)) continue;
+      seen.add(norm);
+      matches.push({
+        vehicle_number: norm,
+        vehicle_type: r.vehicle_type || "other",
+        visitor_name: r.visitor_name || "",
+        flat_number: r.flat_number || ""
+      });
+      if (matches.length >= 8) break;
+    }
+    res.json({ ok: true, vehicles: matches });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+async function cleanupOldPhotos30Days() {
+  try {
+    const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const uploadsDir = path.join(__dirname, "public", "uploads");
+    if (fs.existsSync(uploadsDir)) {
+      const files = fs.readdirSync(uploadsDir);
+      const cutoffMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      for (const f of files) {
+        const fp = path.join(uploadsDir, f);
+        try {
+          const st = fs.statSync(fp);
+          if (st.isFile() && st.mtimeMs < cutoffMs) {
+            fs.unlinkSync(fp);
+          }
+        } catch (_) {}
+      }
+    }
+    if (!USE_SUPABASE && sqliteDb) {
+      sqliteDb.prepare("UPDATE visits SET photo_url = NULL, vehicle_photo_path = NULL WHERE created_at < ?").run(cutoffIso);
+    } else if (USE_SUPABASE && supabase) {
+      await supabase
+        .from("visits")
+        .update({ photo_url: null, vehicle_photo_path: null })
+        .lt("created_at", cutoffIso);
+    }
+  } catch (_) {}
+}
+setTimeout(cleanupOldPhotos30Days, 15000);
+setInterval(cleanupOldPhotos30Days, 12 * 60 * 60 * 1000);
 
 app.get('/resident', (req, res) => res.sendFile(path.join(__dirname, 'public', 'resident.html')));
 app.get('/guard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'guard.html')));
