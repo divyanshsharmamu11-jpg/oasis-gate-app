@@ -4,7 +4,7 @@
   "webDir": "public",
   "server": {
     "url": "https://oasis-gate-app-1.onrender.com/resident",
-    "cleartext": false
+    "cleartext": true
   },
   "plugins": {
     "LocalNotifications": {
@@ -12,7 +12,11 @@
       "sound": "gate_ring.wav"
     },
     "PushNotifications": {
-      "presentationOptions": ["badge", "sound", "alert"]
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
     }
   }
 }
