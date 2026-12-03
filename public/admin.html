@@ -192,5 +192,208 @@
       if (window.OasisUI) window.OasisUI.showToast('CSV exported • CSV डाउनलोड हुई', 'allowed');
     };
   </script>
+
+<!-- Stage 3: Admin Entry/Exit/Duration/Vehicle Table, Filter, Search & CSV (oasis_stage3_admin_v1) -->
+<style>
+  #oasisAdminStage3Box {
+    margin: 16px 0;
+    padding: 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    background: #ffffff;
+    font-size: 18px;
+    overflow-x: auto;
+  }
+  #oasisAdminStage3Box .oa-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+    align-items: center;
+  }
+  #oasisAdminStage3Box input,
+  #oasisAdminStage3Box select,
+  #oasisAdminStage3Box button {
+    min-height: 48px;
+    padding: 8px 12px;
+    font-size: 18px;
+    border-radius: 8px;
+    border: 1px solid #94a3b8;
+  }
+  #oasisAdminStage3Box button {
+    background: #0f172a;
+    color: #ffffff;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+  }
+  #oasisAdminStage3Table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16px;
+  }
+  #oasisAdminStage3Table th,
+  #oasisAdminStage3Table td {
+    border: 1px solid #e2e8f0;
+    padding: 8px 10px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  #oasisAdminStage3Table th {
+    background: #f1f5f9;
+    font-weight: 700;
+  }
+</style>
+
+<div id="oasisAdminStage3Box">
+  <div class="oa-controls">
+    <input type="search" id="oasisAdminSearch" placeholder="Search name, flat, vehicle / खोजें" />
+    <select id="oasisAdminInsideFilter" aria-label="Filter / फ़िल्टर">
+      <option value="all">All visits / सभी</option>
+      <option value="inside">Currently inside / अभी अंदर</option>
+      <option value="exited">Exited / बाहर गए</option>
+      <option value="not_entered">Not entered / प्रवेश नहीं</option>
+    </select>
+    <button type="button" id="oasisAdminCsvBtn">Export CSV / CSV निर्यात</button>
+  </div>
+  <table id="oasisAdminStage3Table">
+    <thead>
+      <tr>
+        <th>Flat / फ़्लैट</th>
+        <th>Visitor / आगंतुक</th>
+        <th>Vehicle / वाहन</th>
+        <th>Entry time / प्रवेश</th>
+        <th>Exit time / निकास</th>
+        <th>Duration / अवधि</th>
+        <th>Status / स्थिति</th>
+      </tr>
+    </thead>
+    <tbody id="oasisAdminStage3Body"></tbody>
+  </table>
+</div>
+
+<script>
+(function() {
+  let adminVisits = [];
+
+  function fmtDt(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  }
+
+  function fmtDur(v) {
+    if (!v.entered_at) return "—";
+    const endMs = v.exited_at ? Date.parse(v.exited_at) : (String(v.inside_status || "").toLowerCase() === "inside" ? Date.now() : NaN);
+    const startMs = Date.parse(v.entered_at);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return "—";
+    const mins = Math.max(1, Math.round((endMs - startMs) / 60000));
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h > 0 ? (h + "h " + m + "m") : (mins + " min");
+  }
+
+  function csvCell(val) {
+    const s = String(val == null ? "" : val).replace(/"/g, """");
+    return """ + s + """;
+  }
+
+  function getFilteredVisits() {
+    const q = ((document.getElementById("oasisAdminSearch") || {}).value || "").trim().toLowerCase();
+    const filter = ((document.getElementById("oasisAdminInsideFilter") || {}).value || "all");
+    return adminVisits.filter(function(v) {
+      const ins = String(v.inside_status || "").toLowerCase();
+      if (filter === "inside" && !(ins === "inside" && !v.exited_at)) return false;
+      if (filter === "exited" && !(ins === "exited" || Boolean(v.exited_at))) return false;
+      if (filter === "not_entered" && ins !== "not_entered") return false;
+      if (!q) return true;
+      const hay = [v.visitor_name, v.flat_number, v.vehicle_number, v.visitor_type, v.status]
+        .filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  function renderAdminTable() {
+    const tbody = document.getElementById("oasisAdminStage3Body");
+    if (!tbody) return;
+    const rows = getFilteredVisits();
+    tbody.innerHTML = rows.map(function(v) {
+      const ins = String(v.inside_status || "").toLowerCase();
+      const statusLabel = (ins === "inside" && !v.exited_at) ? "Currently inside / अभी अंदर" : (v.inside_status || v.status || "—");
+      return (
+        "<tr>" +
+          "<td>" + String(v.flat_number || "") + "</td>" +
+          "<td>" + String(v.visitor_name || "") + "</td>" +
+          "<td>" + String(v.vehicle_number || "—") + "</td>" +
+          "<td>" + fmtDt(v.entered_at) + "</td>" +
+          "<td>" + fmtDt(v.exited_at) + "</td>" +
+          "<td>" + fmtDur(v) + "</td>" +
+          "<td>" + statusLabel + "</td>" +
+        "</tr>"
+      );
+    }).join("");
+  }
+
+  function exportCsv() {
+    const rows = getFilteredVisits();
+    const headers = ["Flat", "Visitor Name", "Visitor Type", "Vehicle Number", "Vehicle Photo", "Entry Time", "Exit Time", "Duration", "Inside Status"];
+    const lines = [headers.map(csvCell).join(",")];
+    rows.forEach(function(v) {
+      lines.push([
+        v.flat_number || "",
+        v.visitor_name || "",
+        v.visitor_type || "",
+        v.vehicle_number || "",
+        v.vehicle_photo_path || "",
+        v.entered_at || "",
+        v.exited_at || "",
+        fmtDur(v),
+        v.inside_status || ""
+      ].map(csvCell).join(","));
+    });
+    const blob = new Blob([lines.join("
+")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "shreenath-oasis-visits.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function loadAdminVisits() {
+    try {
+      const res = await fetch("/api/visits");
+      if (!res.ok) return;
+      const data = await res.json();
+      adminVisits = Array.isArray(data) ? data : (Array.isArray(data.visits) ? data.visits : []);
+      renderAdminTable();
+    } catch (_) {}
+  }
+
+  document.addEventListener("input", function(e) {
+    if (e.target && (e.target.id === "oasisAdminSearch" || e.target.id === "oasisAdminInsideFilter")) {
+      renderAdminTable();
+    }
+  });
+  document.addEventListener("change", function(e) {
+    if (e.target && e.target.id === "oasisAdminInsideFilter") {
+      renderAdminTable();
+    }
+  });
+  document.addEventListener("click", function(e) {
+    if (e.target && e.target.id === "oasisAdminCsvBtn") {
+      exportCsv();
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", function() {
+    loadAdminVisits();
+    setInterval(loadAdminVisits, 15000);
+  });
+})();
+</script>
+
 </body>
 </html>
