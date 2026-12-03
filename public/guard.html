@@ -2473,5 +2473,83 @@
 })();
 </script>
 
+
+<!-- oasis_final_visitor_left_v5 -->
+<script>
+(function() {
+  const EXITED_SET_KEY = "oasis_exited_visit_ids_v5";
+
+  function getExitedIds() {
+    try {
+      const arr = JSON.parse(sessionStorage.getItem(EXITED_SET_KEY) || "[]");
+      return new Set(Array.isArray(arr) ? arr.map(String) : []);
+    } catch (_) { return new Set(); }
+  }
+
+  function addExitedId(id) {
+    if (id == null || id === "") return;
+    const set = getExitedIds();
+    set.add(String(id));
+    try { sessionStorage.setItem(EXITED_SET_KEY, JSON.stringify(Array.from(set))); } catch (_) {}
+  }
+
+  function dedupeInsidePanels() {
+    const panels = document.querySelectorAll("#oasisInsidePanel");
+    panels.forEach(function(panel, idx) {
+      if (idx > 0) panel.remove();
+    });
+    const exited = getExitedIds();
+    document.querySelectorAll("#oiListBox .oi-card, .oi-card").forEach(function(card) {
+      const vid = card.getAttribute("data-visit-id") || (card.querySelector("[data-exit-visit-id]") && card.querySelector("[data-exit-visit-id]").getAttribute("data-exit-visit-id"));
+      if (vid && exited.has(String(vid))) {
+        card.remove();
+      }
+    });
+  }
+
+  function updateCountAfterRemoval() {
+    const remaining = document.querySelectorAll("#oiListBox .oi-card").length;
+    const cEl = document.getElementById("oiCountTxt");
+    const sEl = document.getElementById("oiShiftTxt");
+    if (cEl) cEl.textContent = String(remaining);
+    if (sEl) sEl.textContent = "Shift check: " + remaining + " Still inside";
+    if (remaining === 0) {
+      const box = document.getElementById("oiListBox");
+      if (box) box.innerHTML = "<div class='oi-sub'>No visitors currently inside</div>";
+    }
+  }
+
+  async function handleLeftTap(e) {
+    const target = e.target;
+    if (!target || typeof target.closest !== "function") return;
+    const btn = target.closest(".oi-left-btn, [data-exit-visit-id]");
+    if (!btn || btn.id === "oiUndoBtn") return;
+
+    const card = btn.closest(".oi-card") || btn.parentElement;
+    const vid = btn.getAttribute("data-exit-visit-id") || (card && card.getAttribute("data-visit-id")) || "";
+
+    if (vid) addExitedId(vid);
+    if (card && card.id !== "oasisInsidePanel") {
+      card.style.display = "none";
+      card.remove();
+    }
+    updateCountAfterRemoval();
+
+    if (vid) {
+      try {
+        await fetch("/api/visits/" + encodeURIComponent(vid) + "/exit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ guard_id: "guard", exited_at: new Date().toISOString() })
+        });
+      } catch (_) {}
+    }
+  }
+
+  document.addEventListener("click", handleLeftTap, true);
+  setInterval(dedupeInsidePanels, 1500);
+})();
+</script>
+
 </body>
 </html>
