@@ -152,6 +152,16 @@ async function initDb() {
       created_at TEXT NOT NULL,
       responded_at TEXT
     );
+    CREATE TABLE IF NOT EXISTS visit_time_audits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      visit_id TEXT NOT NULL,
+      field_changed TEXT NOT NULL,
+      old_value TEXT,
+      new_value TEXT,
+      reason TEXT,
+      changed_by TEXT,
+      created_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       flat_number TEXT NOT NULL,
@@ -602,6 +612,21 @@ app.post('/api/visits/:id/decision', async (req, res) => {
     const rawDec = String((req.body && req.body.decision) || "").trim().toLowerCase();
     const decision = rawDec === "allowed" ? "allowed" : rawDec === "leave_at_gate" ? "leave_at_gate" : "denied";
     const updated = await updateVisitDecision(req.params.id, decision);
+    if (updated) {
+      const nextInsideStatus = decision === "allowed" ? "inside" : "not_entered";
+      const nextEnteredAt = decision === "allowed" ? (updated.entered_at || new Date().toISOString()) : null;
+      updated.inside_status = nextInsideStatus;
+      updated.entered_at = nextEnteredAt;
+      updated.exited_at = updated.exited_at || null;
+      updated.exited_marked_by = updated.exited_marked_by || null;
+      try {
+        if (!USE_SUPABASE && sqliteDb) {
+          sqliteDb.prepare("UPDATE visits SET inside_status = ?, entered_at = ? WHERE id = ?").run(nextInsideStatus, nextEnteredAt, req.params.id);
+        } else if (USE_SUPABASE && supabase) {
+          await supabase.from("visits").update({ inside_status: nextInsideStatus, entered_at: nextEnteredAt }).eq("id", req.params.id);
+        }
+      } catch (_) {}
+    }
     if (!updated) return res.status(404).json({ error: 'Visit not found' });
 
     io.emit('visit_decided', updated);
