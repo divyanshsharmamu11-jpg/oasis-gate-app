@@ -3023,5 +3023,133 @@
 })();
 </script>
 
+
+<!-- oasis_universal_history_mobile_v3 -->
+<style>
+  @media (max-width: 768px) {
+    .oasis-hist-clean-row {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 10px !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+      padding: 12px !important;
+      margin-bottom: 10px !important;
+      background: #ffffff !important;
+      border: 1px solid #e2e8f0 !important;
+      border-radius: 12px !important;
+      overflow: hidden !important;
+    }
+    .oasis-hist-clean-row * {
+      max-width: 100% !important;
+      white-space: normal !important;
+      text-overflow: clip !important;
+      overflow: visible !important;
+      word-break: break-word !important;
+    }
+    .oasis-hist-badge-keep {
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+    }
+  }
+</style>
+<script>
+(function() {
+  function initials(name) {
+    const parts = String(name || "V").trim().split(/s+/).filter(Boolean);
+    if (!parts.length) return "V";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  function fmtTime24(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+
+  function findHistorySection() {
+    const byId = document.getElementById("screenHistory") || document.getElementById("historyList") || document.getElementById("tabHistory");
+    if (byId && byId.offsetParent !== null) return byId;
+    const headings = Array.from(document.querySelectorAll("h1,h2,h3,h4,div,span"));
+    for (const h of headings) {
+      if (h.children.length > 2) continue;
+      const txt = (h.textContent || "").trim();
+      if (/^(Today's Visitors|Visitor History)$/i.test(txt) && h.offsetParent !== null) {
+        return h.closest("section, .card, .panel, main, div") || h.parentElement;
+      }
+    }
+    return null;
+  }
+
+  function applyCleanMobileHistory() {
+    const sec = findHistorySection();
+    if (!sec) return;
+    const visits = window.__oasisLatestVisits || [];
+
+    // Unclip any truncated text inside the active history section
+    sec.querySelectorAll("*").forEach(function(el) {
+      const cs = getComputedStyle(el);
+      if (cs.textOverflow === "ellipsis" || cs.overflow === "hidden" || cs.overflowX === "hidden") {
+        if (!el.classList.contains("oasis-hist-badge-keep")) {
+          el.style.textOverflow = "clip";
+          el.style.whiteSpace = "normal";
+          el.style.overflow = "visible";
+        }
+      }
+    });
+
+    // Match rendered rows to visits by ID or by visitor name + flat text
+    const candidates = Array.from(sec.querySelectorAll("div, li, article")).filter(function(el) {
+      if (el.dataset.oasisHistV3 === "1") return false;
+      if (el.closest("#oasisInsidePanel") || el.closest("#oasisHistPhotoModal")) return false;
+      const t = (el.textContent || "").trim();
+      return t.length > 8 && t.length < 350 && /(Allowed|Waiting|Denied|Approved|Rejected)/i.test(t) && el.children.length >= 2 && el.children.length <= 6;
+    });
+
+    candidates.forEach(function(row) {
+      const txt = (row.textContent || "").toLowerCase();
+      const match = visits.find(function(v) {
+        const nm = String(v.visitor_name || "").toLowerCase();
+        const fl = String(v.flat_number || "").toLowerCase();
+        return nm && fl && txt.includes(nm) && txt.includes(fl);
+      });
+      if (!match) return;
+
+      row.dataset.oasisHistV3 = "1";
+      row.dataset.visitId = String(match.id);
+      row.className = "oasis-hist-clean-row";
+
+      const st = String(match.status || "waiting").toLowerCase();
+      const badgeBg = (st === "allowed" || st === "approved") ? "#dcfce7" : ((st === "denied" || st === "rejected") ? "#fee2e2" : "#fef3c7");
+      const badgeFg = (st === "allowed" || st === "approved") ? "#15803d" : ((st === "denied" || st === "rejected") ? "#b91c1c" : "#b45309");
+      const badgeLabel = match.status ? (String(match.status).charAt(0).toUpperCase() + String(match.status).slice(1)) : "Waiting";
+
+      const subParts = [];
+      if (match.visitor_type) subParts.push(String(match.visitor_type));
+      if (match.vehicle_number) subParts.push("Vehicle: " + String(match.vehicle_number));
+      const tIn = fmtTime24(match.entered_at || match.responded_at || match.created_at);
+      const tOut = fmtTime24(match.exited_at);
+      if (tIn) subParts.push(tOut ? (tIn + " – " + tOut) : tIn);
+
+      row.innerHTML =
+        "<div style='display:flex;align-items:center;gap:10px;min-width:0;flex:1;'>" +
+          "<div style='width:38px;height:38px;min-width:38px;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;'>" + initials(match.visitor_name) + "</div>" +
+          "<div style='min-width:0;flex:1;'>" +
+            "<div style='font-size:15px;font-weight:700;color:#0f172a;line-height:1.3;'>" + String(match.visitor_name || "Visitor") + " · " + String(match.flat_number || "") + "</div>" +
+            "<div style='font-size:13px;color:#475569;line-height:1.35;margin-top:2px;'>" + subParts.join(" · ") + "</div>" +
+          "</div>" +
+        "</div>" +
+        "<span class='oasis-hist-badge-keep' style='font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:" + badgeBg + ";color:" + badgeFg + ";'>" + badgeLabel + "</span>";
+    });
+  }
+
+  setInterval(applyCleanMobileHistory, 800);
+})();
+</script>
+
 </body>
 </html>
