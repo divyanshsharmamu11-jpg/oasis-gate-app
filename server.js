@@ -1,3 +1,9 @@
+
+// oasis_ios_push_diag_v2
+function normFlatCode(val) {
+  return String(val || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
 const crypto = require('crypto');
 const express = require('express');
 const http = require('http');
@@ -1005,11 +1011,10 @@ async function notifyFlatPush(visit) {
   });
   for (let i = oasisPushSubs.length - 1; i >= 0; i--) {
     const item = oasisPushSubs[i];
-    if (targetFlat && item.flat_number && item.flat_number !== targetFlat) continue;
+    if (targetFlat && item.flat_number && normFlatCode(item.flat_number) !== normFlatCode(targetFlat)) continue;
     try {
-      await webPushLib.sendNotification(item.subscription, payload);
-    } catch (err) {
-      if (err && (err.statusCode === 404 || err.statusCode === 410)) {
+      console.log('[PUSH] Sending to flat:', item.flat_number, 'endpoint:', item.subscription && item.subscription.endpoint && item.subscription.endpoint.slice(0, 48)); await webPushLib.sendNotification(item.subscription, payload); console.log('[PUSH] Sent OK');
+    } catch (err) { console.error('[PUSH] Error:', err && err.statusCode, err && err.message); if (err && (err.statusCode === 404 || err.statusCode === 410)) {
         oasisPushSubs.splice(i, 1);
       }
     }
