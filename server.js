@@ -671,6 +671,8 @@ app.post('/api/visits', upload.single('photo'), async (req, res) => {
     console.error('[POST /api/visits] Error:', err);
     res.status(500).json({ error: err.message });
   }
+  try { if (typeof notifyFlatPush === 'function') { const createdVisit = (typeof visit !== 'undefined' && visit) || (typeof newVisit !== 'undefined' && newVisit) || (typeof row !== 'undefined' && row) || req.body; Promise.resolve(notifyFlatPush(createdVisit)).catch(() => {}); } } catch (_) {}
+
 });
 
 app.post('/api/visits/:id/decision', async (req, res) => {
@@ -1020,6 +1022,31 @@ async function notifyFlatPush(visit) {
     }
   }
 }
+
+
+// oasis_push_wire_v3
+app.post("/api/push/test", async (req, res) => {
+  try {
+    const flat = String((req.body && (req.body.flat_number || req.body.flat)) || "B-710").trim().toUpperCase();
+    const subs = (global.__oasisPushSubs || []).filter((item) => {
+      if (!flat || !item.flat_number) return true;
+      const n1 = String(item.flat_number).toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const n2 = flat.replace(/[^A-Z0-9]/g, "");
+      return n1 === n2;
+    });
+    if (typeof notifyFlatPush === "function") {
+      await notifyFlatPush({
+        id: "test-" + Date.now(),
+        visitor_name: (req.body && req.body.visitor_name) || "Test Visitor",
+        visitor_type: (req.body && req.body.visitor_type) || "Delivery",
+        flat_number: flat
+      });
+    }
+    res.json({ ok: true, flat, matching_subscriptions: subs.length, total_subscriptions: (global.__oasisPushSubs || []).length });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
 
 app.get('/resident', (req, res) => res.sendFile(path.join(__dirname, 'public', 'resident.html')));
 app.get('/guard', (req, res) => res.sendFile(path.join(__dirname, 'public', 'guard.html')));
